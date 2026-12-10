@@ -1,4 +1,4 @@
-import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './platform.js';
+import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, openPdf } from './platform.js';
   (() => {
     "use strict";
 
@@ -434,6 +434,8 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi_hint": "Imported images become PDF pages at this print resolution.",
   "image_created": "Created image PDF",
   "tools": "Tools",
+  "grayscale_export": "Export grayscale copy",
+  "grayscale_confirm": "Create a grayscale copy? Each page will become an image. The copy’s text and form fields will no longer be editable or searchable.",
   "command_palette": "Command palette",
   "find_tool": "Find a tool",
   "no_tools": "No matching tools.",
@@ -462,6 +464,8 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi_hint": "Les images importées sont converties à cette résolution.",
   "image_created": "PDF d’images créé",
   "tools": "Outils",
+  "grayscale_export": "Exporter une copie en niveaux de gris",
+  "grayscale_confirm": "Créer une copie en niveaux de gris ? Chaque page sera convertie en image. Le texte et les champs de la copie ne seront plus modifiables ni consultables par recherche.",
   "command_palette": "Palette de commandes",
   "find_tool": "Rechercher un outil",
   "no_tools": "Aucun outil correspondant.",
@@ -490,6 +494,8 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi_hint": "导入的图片将按此分辨率转换为 PDF 页面。",
   "image_created": "已创建图片 PDF",
   "tools": "工具",
+  "grayscale_export": "导出灰度副本",
+  "grayscale_confirm": "创建灰度副本？每页都将转换为图片，副本中的文字和表单字段将无法编辑或搜索。",
   "command_palette": "命令面板",
   "find_tool": "查找工具",
   "no_tools": "未找到匹配的工具。",
@@ -1288,6 +1294,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
     const toolDialog = $("#toolDialog");
     const toolSearch = $("#toolSearch");
     const toolResults = $("#toolResults");
+    let toolTrigger;
 
     function searchKey(text) {
       return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase();
@@ -1310,6 +1317,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
            [$("#copyPages"), "copy", mod + "+C"], [$("#cutPages"), "cut", mod + "+X"],
            [$("#pastePages"), "paste", mod + "+V"], [$("#moveEarlier"), "earlier"],
            [$("#moveLater"), "later"], [btnDelete, "delete"], [btnSelectAll, "select_all"]];
+      if (pages.length && !isImagePdfMode()) commands.push([null, "grayscale_export", "", exportGrayscale]);
       commands.push([null, "guide", "", showGuide]);
       const query = searchKey(toolSearch.value.trim());
       const matches = commands.filter(([control, key]) => !control?.disabled && searchKey(t(key)).includes(query));
@@ -1328,6 +1336,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
         }
         action.addEventListener("click", () => {
           toolDialog.close();
+          resetTouchTools();
           if (run) run();
           else control.click();
         });
@@ -1338,18 +1347,39 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
 
     function openTools() {
       if (toolDialog.open || isEditorOpen()) return;
+      toolTrigger = document.activeElement;
       toolSearch.value = "";
       renderTools();
-      toolDialog.showModal();
-      if (isAndroid) $("#closeTools").focus({preventScroll: true});
-      else toolSearch.focus();
+      if (isAndroid) {
+        toolDialog.show();
+        document.documentElement.setAttribute("data-tools-open", "");
+        $("#app").inert = true;
+        $("#closeTools").focus({preventScroll: true});
+      } else {
+        toolDialog.showModal();
+        toolSearch.focus();
+      }
     }
 
     toolSearch.addEventListener("input", renderTools);
     $("#closeTools").addEventListener("click", () => toolDialog.close());
+    function resetTouchTools() {
+      if (!isAndroid || !document.documentElement.hasAttribute("data-tools-open")) return;
+      document.documentElement.removeAttribute("data-tools-open");
+      $("#app").inert = false;
+      if (toolTrigger?.isConnected) toolTrigger.focus({preventScroll: true});
+    }
+    toolDialog.addEventListener("close", resetTouchTools);
     $("#showPagesPane").addEventListener("click", () => setMobilePane("pages"));
     $("#showPreviewPane").addEventListener("click", () => setMobilePane("preview"));
     toolDialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        toolDialog.close();
+        resetTouchTools();
+        return;
+      }
+      if (isAndroid && trapDialogFocus(event, toolDialog)) return;
       const actions = $$(".command-item", toolResults);
       if (!actions.length) return;
       const active = actions.indexOf(document.activeElement);
@@ -2745,6 +2775,61 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       }finally{
         lblExport.textContent = oldLabel;
         btnExport.disabled = pages.length === 0;
+      }
+    }
+
+    let grayscaleBusy = false;
+
+    async function exportGrayscale(confirmed = false) {
+      if (!pages.length || grayscaleBusy || (!confirmed && !window.confirm(t("grayscale_confirm")))) return;
+      grayscaleBusy = true;
+      $("#app").inert = true;
+      const previous = lblExport.textContent;
+      btnExport.disabled = true;
+      lblExport.textContent = t("exporting");
+      let source;
+      try {
+        source = await openPdf(await buildEditedPdfBytes());
+        const pdf = await window.PDFLib.PDFDocument.create();
+        for (let number = 1; number <= source.numPages; number++) {
+          const page = await source.getPage(number);
+          const base = page.getViewport({scale: 1});
+          const viewport = page.getViewport({scale: Math.min(2, 2400 / Math.max(base.width, base.height))});
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.ceil(viewport.width));
+          canvas.height = Math.max(1, Math.ceil(viewport.height));
+          const context = canvas.getContext("2d", {alpha: false, willReadFrequently: true});
+          await page.render({canvasContext: context, viewport, background: "#ffffff"}).promise;
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          const grayscale = new Uint8Array(canvas.width * canvas.height);
+          for (let index = 0; index < grayscale.length; index++) {
+            const channel = index * 4;
+            grayscale[index] = (2126 * pixels[channel] + 7152 * pixels[channel + 1]
+                + 722 * pixels[channel + 2] + 5000) / 10000;
+          }
+          const image = pdf.context.flateStream(grayscale, {
+            Type: "XObject", Subtype: "Image", ColorSpace: "DeviceGray", BitsPerComponent: 8,
+            Width: canvas.width, Height: canvas.height,
+          });
+          const output = pdf.addPage([base.width, base.height]);
+          const key = output.node.newXObject("Grayscale", pdf.context.register(image));
+          output.pushOperators(window.PDFLib.pushGraphicsState(),
+            window.PDFLib.concatTransformationMatrix(base.width, 0, 0, base.height, 0, 0),
+            window.PDFLib.drawObject(key), window.PDFLib.popGraphicsState());
+          canvas.width = canvas.height = 0;
+          page.cleanup();
+        }
+        const name = `grayscale_${new Date().toISOString().slice(0, 10)}.pdf`;
+        await downloadPdf(await pdf.save(), name);
+        if (!isAndroid) showToast(t("toast_exported"), name, "ok");
+      } catch (error) {
+        showToast(t("toast_export_failed"), error.message, "danger");
+      } finally {
+        if (source) await source.loadingTask.destroy().catch(() => {});
+        grayscaleBusy = false;
+        $("#app").inert = false;
+        lblExport.textContent = previous;
+        btnExport.disabled = !pages.length;
       }
     }
 
@@ -5148,7 +5233,10 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       renderAll();
       try {
         const document = await initialPdf();
-        if (document) await importFiles([document], 0);
+        if (document) {
+          await importFiles([document], 0);
+          if (grayscaleRequested) await exportGrayscale(true);
+        }
       } catch (error) {
         showToast(t("toast_import_failed_title"), error.message, "danger");
       }

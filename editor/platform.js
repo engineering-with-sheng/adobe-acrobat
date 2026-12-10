@@ -3,6 +3,7 @@ import * as pdfjs from './vendor/pdf.mjs'
 const params = new URLSearchParams(location.search)
 export const isAndroid = params.get('platform') === 'android'
 export const initialLocale = params.get('lang')
+export const grayscaleRequested = params.get('grayscale') === '1'
 if (isAndroid) document.documentElement.dataset.platform = 'android'
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.mjs', import.meta.url).href
 window.pdfjsLib = pdfjs

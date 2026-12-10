@@ -78,4 +78,6 @@
     <string name="move_down">下移</string>
     <string name="advanced_editor">高级编辑器</string>
     <string name="save_before_advanced">请保存副本，以便在高级编辑器中打开更改。</string>
+    <string name="grayscale_copy">保存灰度副本</string>
+    <string name="grayscale_details">每页都将转换为图片，副本中的文字和表单字段将无法编辑或搜索。</string>
 </resources>

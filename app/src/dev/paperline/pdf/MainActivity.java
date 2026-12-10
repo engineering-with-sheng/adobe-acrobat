@@ -231,6 +231,10 @@ public final class MainActivity extends Activity {
     }
 
     private void openStudio(boolean withDocument) {
+        openStudio(withDocument, false);
+    }
+
+    private void openStudio(boolean withDocument, boolean grayscale) {
         if (busy) return;
         Intent studio = new Intent(this, StudioActivity.class);
         if (withDocument) {
@@ -240,7 +244,12 @@ public final class MainActivity extends Activity {
             }
             studio.setData(lastExport == null ? source : lastExport);
         }
-        startActivity(studio);
+        if (grayscale) {
+            studio.putExtra("grayscale", true);
+            new AlertDialog.Builder(this).setTitle(R.string.grayscale_copy).setMessage(R.string.grayscale_details)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.save_copy_short, (dialog, action) -> startActivity(studio)).show();
+        } else startActivity(studio);
     }
 
     private GradientDrawable shape(int color, int corner) {
@@ -673,7 +682,7 @@ public final class MainActivity extends Activity {
         if (busy) return;
         String[] actions = {getString(R.string.save_copy), getString(R.string.share_pdf), getString(R.string.fill_fields),
                 getString(R.string.reorder_pages), getString(R.string.rotate_page), getString(R.string.extract_page),
-                getString(R.string.advanced_editor), getString(R.string.contact_sheng)};
+                getString(R.string.grayscale_copy), getString(R.string.advanced_editor), getString(R.string.contact_sheng)};
         new AlertDialog.Builder(this).setTitle(getString(R.string.pdf_tools)).setItems(actions, (d, i) -> {
             switch (i) {
                 case 0: copies = 0; save(); break;
@@ -682,8 +691,9 @@ public final class MainActivity extends Activity {
                 case 3: reorderPages(); break;
                 case 4: copies = 1; destination("Rotated.pdf", SAVE); break;
                 case 5: copies = 2; destination("Extracted page.pdf", SAVE); break;
-                case 6: openStudio(true); break;
-                case 7: contact(); break;
+                case 6: openStudio(true, true); break;
+                case 7: openStudio(true); break;
+                case 8: contact(); break;
             }
         }).show();
     }

@@ -94,7 +94,21 @@ public final class StudioActivity extends Activity {
         setContentView(container);
         String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
         editor.loadUrl("https://" + HOST + "/index.html?platform=android&lang=" + Uri.encode(language)
-                + (initialDocument == null ? "" : "&document=1"));
+                + (initialDocument == null ? "" : "&document=1")
+                + (getIntent().getBooleanExtra("grayscale", false) ? "&grayscale=1" : ""));
+    }
+
+    @Override public void onBackPressed() {
+        String closePanel = "(() => {"
+                + "const tools = document.getElementById('toolDialog');"
+                + "if (tools?.open) { tools.close(); return true; }"
+                + "for (const [modal, button] of [['sigModal','sigCancel'], ['editorModal','editorClose']]) {"
+                + "if (document.getElementById(modal)?.classList.contains('show')) {"
+                + "document.getElementById(button).click(); return true; }}"
+                + "return false; })()";
+        editor.evaluateJavascript(closePanel, consumed -> {
+            if (!Boolean.parseBoolean(consumed)) finish();
+        });
     }
 
     private WebResourceResponse resource(Uri uri) {

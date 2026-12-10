@@ -78,4 +78,6 @@
     <string name="move_down">Descendre</string>
     <string name="advanced_editor">Éditeur avancé</string>
     <string name="save_before_advanced">Enregistrez une copie pour ouvrir vos modifications dans l’éditeur avancé.</string>
+    <string name="grayscale_copy">Enregistrer une copie en niveaux de gris</string>
+    <string name="grayscale_details">Chaque page sera convertie en image. Le texte et les champs de la copie ne seront plus modifiables ni consultables par recherche.</string>
 </resources>
