@@ -433,6 +433,12 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi": "Image print DPI",
   "image_dpi_hint": "Imported images become PDF pages at this print resolution.",
   "image_created": "Created image PDF",
+  "tools": "Tools",
+  "command_palette": "Command palette",
+  "find_tool": "Find a tool",
+  "no_tools": "No matching tools.",
+  "close": "Close",
+  "workspace_view": "Workspace view",
   "mobile_import": "Add PDFs or images",
   "mobile_import_help": "Choose where to insert new pages, then tap Browse.",
   "mobile_text": "Type text, then tap Done.",
@@ -455,6 +461,12 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi": "Résolution d’impression",
   "image_dpi_hint": "Les images importées sont converties à cette résolution.",
   "image_created": "PDF d’images créé",
+  "tools": "Outils",
+  "command_palette": "Palette de commandes",
+  "find_tool": "Rechercher un outil",
+  "no_tools": "Aucun outil correspondant.",
+  "close": "Fermer",
+  "workspace_view": "Vue de l’espace de travail",
   "mobile_import": "Ajouter des PDF ou des images",
   "mobile_import_help": "Choisissez où insérer les pages, puis touchez Parcourir.",
   "mobile_text": "Saisissez le texte, puis touchez Terminé.",
@@ -477,6 +489,12 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi": "图片打印 DPI",
   "image_dpi_hint": "导入的图片将按此分辨率转换为 PDF 页面。",
   "image_created": "已创建图片 PDF",
+  "tools": "工具",
+  "command_palette": "命令面板",
+  "find_tool": "查找工具",
+  "no_tools": "未找到匹配的工具。",
+  "close": "关闭",
+  "workspace_view": "工作区视图",
   "mobile_import": "添加 PDF 或图片",
   "mobile_import_help": "选择新页面的插入位置，然后点按浏览。",
   "mobile_text": "输入文字，然后点按完成。",
@@ -968,6 +986,14 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
 
     function applyLanguageToUi(){
       document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+      for (const [id, key] of Object.entries({
+        btnShortcuts:"tools", toolDialogTitle:isAndroid ? "tools" : "command_palette",
+        closeTools:"close", toolSearchLabel:"find_tool", toolEmpty:"no_tools",
+        showPagesPane:"pages_title", showPreviewPane:"preview",
+      })) $("#" + id).textContent = t(key);
+      $(".mobile-panes").setAttribute("aria-label", t("workspace_view"));
+      btnShortcuts.setAttribute("aria-label", t("tools"));
+      if (!isAndroid) btnShortcuts.title = `${t("command_palette")} (${modKeyName()}+K)`;
       for (const element of $$("[data-i18n]")) element.textContent = t(element.dataset.i18n);
       for (const [id, key] of Object.entries({
         copyPages:"copy", cutPages:"cut", pastePages:"paste",
@@ -980,7 +1006,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       if (isAndroid) {
         for (const [id, key] of Object.entries({
           btnUndo:"undo", btnRedo:"redo", btnDelete:"delete", btnEdit:"edit",
-          btnSelectAll:"select_all", btnShortcuts:"guide", editorClose:"back",
+          btnSelectAll:"select_all", editorClose:"back",
         })) {
           const control = $("#" + id);
           control.setAttribute("aria-label", t(key));
@@ -1252,6 +1278,91 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       if(isPreview) schedulePreviewMaybe(true);
     }
 
+    function setMobilePane(pane) {
+      document.documentElement.dataset.pane = pane;
+      $("#showPagesPane").setAttribute("aria-pressed", String(pane === "pages"));
+      $("#showPreviewPane").setAttribute("aria-pressed", String(pane === "preview"));
+      if (pane === "preview") setTab("preview");
+    }
+
+    const toolDialog = $("#toolDialog");
+    const toolSearch = $("#toolSearch");
+    const toolResults = $("#toolResults");
+
+    function searchKey(text) {
+      return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase();
+    }
+
+    function showGuide() {
+      if (isImagePdfMode()) setAppTab("editor");
+      if (isAndroid) setMobilePane("preview");
+      setTab("help");
+      tabHelp.focus({preventScroll: true});
+    }
+
+    function renderTools() {
+      const mod = modKeyName();
+      const commands = isImagePdfMode()
+        ? [[imagePdfAddBtn, "img_add"], [imagePdfSortBtn, "img_sort"],
+           [imagePdfAddToEditorBtn, "img_to_editor"], [imagePdfExportBtn, "img_create"]]
+        : [[btnImport, "import", mod + "+O"], [btnExport, "export", mod + "+Shift+S"],
+           [btnEdit, "edit", "E"], [btnUndo, "undo", mod + "+Z"], [btnRedo, "redo", mod + "+Shift+Z"],
+           [$("#copyPages"), "copy", mod + "+C"], [$("#cutPages"), "cut", mod + "+X"],
+           [$("#pastePages"), "paste", mod + "+V"], [$("#moveEarlier"), "earlier"],
+           [$("#moveLater"), "later"], [btnDelete, "delete"], [btnSelectAll, "select_all"]];
+      commands.push([null, "guide", "", showGuide]);
+      const query = searchKey(toolSearch.value.trim());
+      const matches = commands.filter(([control, key]) => !control?.disabled && searchKey(t(key)).includes(query));
+      toolResults.replaceChildren();
+      $("#toolEmpty").hidden = matches.length !== 0;
+      for (const [control, key, shortcut, run] of matches) {
+        const item = document.createElement("li");
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "btn command-item";
+        action.textContent = t(key);
+        if (!isAndroid && shortcut) {
+          const hint = document.createElement("kbd");
+          hint.textContent = shortcut;
+          action.append(hint);
+        }
+        action.addEventListener("click", () => {
+          toolDialog.close();
+          if (run) run();
+          else control.click();
+        });
+        item.append(action);
+        toolResults.append(item);
+      }
+    }
+
+    function openTools() {
+      if (toolDialog.open || isEditorOpen()) return;
+      toolSearch.value = "";
+      renderTools();
+      toolDialog.showModal();
+      if (isAndroid) $("#closeTools").focus({preventScroll: true});
+      else toolSearch.focus();
+    }
+
+    toolSearch.addEventListener("input", renderTools);
+    $("#closeTools").addEventListener("click", () => toolDialog.close());
+    $("#showPagesPane").addEventListener("click", () => setMobilePane("pages"));
+    $("#showPreviewPane").addEventListener("click", () => setMobilePane("preview"));
+    toolDialog.addEventListener("keydown", (event) => {
+      const actions = $$(".command-item", toolResults);
+      if (!actions.length) return;
+      const active = actions.indexOf(document.activeElement);
+      if (event.key === "Enter" && document.activeElement === toolSearch) {
+        event.preventDefault();
+        actions[0].click();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const destination = active < 0 ? 0 : (active + (event.key === "ArrowDown" ? 1 : -1) + actions.length) % actions.length;
+        actions[destination].focus();
+      }
+    });
+
     function renderAll(){
       renderPagesGrid();
       updateToolbar();
@@ -1262,6 +1373,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       $$(".page-card", pagesGrid).forEach(card=>{
         const i = Number(card.dataset.index);
         card.classList.toggle("selected", selected.has(i));
+        card.setAttribute("aria-pressed", String(selected.has(i)));
       });
     }
 
@@ -1279,8 +1391,10 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
         card.className = "page-card" + (selected.has(idx) ? " selected" : "");
         card.setAttribute("draggable","true");
         card.dataset.index = String(idx);
+        card.dataset.pageId = p.id;
         card.tabIndex = 0;
         card.setAttribute("role","button");
+        card.setAttribute("aria-pressed", String(selected.has(idx)));
         const aria = (lang==="zh")
           ? `第${idx+1}页。${p.label}`
           : `Page ${idx+1}. ${p.label}`;
@@ -1329,7 +1443,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
         card.addEventListener("keydown", (e)=>{
           if(e.key === "Enter" || e.key === " "){
             e.preventDefault();
-            onCardClick(e, idx);
+            onCardClick(e, idx, e.key === " ");
           }
         });
 
@@ -1414,8 +1528,8 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
     // -------------------------------------------------------------------------
     // Selection
     // -------------------------------------------------------------------------
-    function onCardClick(e, idx){
-      const toggle = e.ctrlKey || e.metaKey || matchMedia("(pointer: coarse)").matches;
+    function onCardClick(e, idx, toggleWithKey = false){
+      const toggle = toggleWithKey || e.ctrlKey || e.metaKey || matchMedia("(pointer: coarse)").matches;
       const range = e.shiftKey;
 
       if(range && lastAnchor !== null){
@@ -2837,6 +2951,24 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       openEditor(idx);
     }
 
+    let editorTrigger, signatureTrigger;
+
+    function trapDialogFocus(event, modal) {
+      if (event.key !== "Tab") return false;
+      const stops = $$("button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href]", modal)
+        .filter(element => element.getClientRects().length);
+      if (!stops.length) return false;
+      const first = stops[0], last = stops[stops.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+      return true;
+    }
+
     async function openEditor(idx){
       if(!(window.PDFLib && window.pdfjsLib)){
         showToast(t("toast_lib_missing_title"), t("offline"), "danger");
@@ -2844,6 +2976,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       }
       if(idx == null || idx < 0 || idx >= pages.length) return;
 
+      editorTrigger = document.activeElement;
       editorOpen = true;
       editorIndex = idx;
       editorPageId = pages[idx].id;
@@ -2859,6 +2992,8 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       // Show modal
       editorModal.classList.add("show");
       editorModal.setAttribute("aria-hidden","false");
+      $("#app").inert = true;
+      editorClose.focus({preventScroll: true});
 
       // Prevent background scrolling
       document.body.style.overflow = "hidden";
@@ -2872,9 +3007,11 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
 
     function closeEditor(){
       if(!isEditorOpen()) return;
+      if (sigModal.classList.contains("show")) closeSigModal();
       hideFloatingText(true);
       editorModal.classList.remove("show");
       editorModal.setAttribute("aria-hidden","true");
+      $("#app").inert = false;
       document.body.style.overflow = "";
       editorOpen = false;
       editorIndex = null;
@@ -2887,6 +3024,10 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       penStroke = null;
       // Refresh grid so edit-dot state is accurate
       renderAll();
+      const card = editorTrigger?.dataset.pageId;
+      const focus = card ? $$(".page-card", pagesGrid).find(element => element.dataset.pageId === card) : editorTrigger;
+      if (focus?.isConnected && !focus.disabled) focus.focus({preventScroll: true});
+      else btnImport.focus({preventScroll: true});
     }
 
     function syncEditorAfterHistory(){
@@ -2952,8 +3093,11 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
     }
 
     function showSigModal(){
+      signatureTrigger = document.activeElement;
       sigModal.classList.add("show");
       sigModal.setAttribute("aria-hidden","false");
+      editorModal.inert = true;
+      sigClear.focus({preventScroll: true});
       // Reset signature pad
       resizeSigCanvas();
       clearSigCanvas();
@@ -2962,6 +3106,8 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
     function closeSigModal(){
       sigModal.classList.remove("show");
       sigModal.setAttribute("aria-hidden","true");
+      editorModal.inert = false;
+      signatureTrigger?.focus({preventScroll: true});
     }
 
     let sigDrawing = false;
@@ -4372,9 +4518,22 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
     }
 
     window.addEventListener("keydown", (e)=>{
+      if (toolDialog.open) return;
+      if (sigModal.classList.contains("show")) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeSigModal();
+        } else trapDialogFocus(e, sigModal);
+        return;
+      }
       // Route shortcuts to the page editor when it is open.
       if(isEditorOpen()){
-        handleEditorKeydown(e);
+        if (!trapDialogFocus(e, editorModal)) handleEditorKeydown(e);
+        return;
+      }
+      if (!isAndroid && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openTools();
         return;
       }
 
@@ -4452,6 +4611,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
 
     function setAppTab(tab){
       activeAppTab = (tab === "imagePdf") ? "imagePdf" : "editor";
+      document.documentElement.dataset.workspace = activeAppTab;
       const imageMode = activeAppTab === "imagePdf";
 
       if(pdfEditorView) pdfEditorView.classList.toggle("tab-hidden", imageMode);
@@ -4932,11 +5092,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
 
     tabPreview.addEventListener("click", ()=> setTab("preview"));
     tabHelp.addEventListener("click", ()=> setTab("help"));
-    btnShortcuts.addEventListener("click", () => {
-      const showGuide = !tabHelp.classList.contains("active");
-      setTab(showGuide ? "help" : "preview");
-      if (showGuide && isAndroid) helpPanel.scrollIntoView({ block: "start" });
-    });
+    btnShortcuts.addEventListener("click", openTools);
 
     btnRefreshPreview.addEventListener("click", ()=> schedulePreviewMaybe(true));
     autoPreview.addEventListener("change", ()=> schedulePreviewMaybe(true));

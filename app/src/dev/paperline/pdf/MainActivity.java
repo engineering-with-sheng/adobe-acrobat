@@ -10,6 +10,8 @@ import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.graphics.pdf.LoadParams;
 import android.graphics.pdf.PdfRenderer;
 import android.graphics.pdf.RenderParams;
@@ -48,6 +50,7 @@ public final class MainActivity extends Activity {
     private PageView pageView;
     private TextView pageLabel, hint;
     private Button undoButton, redoButton;
+    private Button[] viewerTools;
     private Uri source, lastExport;
     private int page, pageCount, mode, copies, generation, renderVersion;
     private String name;
@@ -487,6 +490,7 @@ public final class MainActivity extends Activity {
         root.addView(hint, new LinearLayout.LayoutParams(-1, dp(24)));
         LinearLayout tools = row();
         String[] names = {getString(R.string.read), getString(R.string.ink), getString(R.string.highlight), getString(R.string.text), getString(R.string.sign)};
+        viewerTools = new Button[names.length];
         for (int i = 0; i < names.length; i++) {
             int selected = i;
             Button tool = button(names[i], () -> {
@@ -496,11 +500,19 @@ public final class MainActivity extends Activity {
             tool.setTextSize(12);
             tool.setMinWidth(0);
             tool.setMinimumWidth(0);
-            tools.addView(tool, new LinearLayout.LayoutParams(0, dp(52), 1));
+            StateListDrawable state = new StateListDrawable();
+            state.addState(new int[]{android.R.attr.state_selected}, shape(0xffd7e7d5, 12));
+            state.addState(new int[0], shape(Color.TRANSPARENT, 12));
+            tool.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3016463c), state, shape(Color.WHITE, 12)));
+            viewerTools[i] = tool;
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, dp(48), 1);
+            size.setMargins(dp(2), dp(2), dp(2), dp(2));
+            tools.addView(tool, size);
         }
         update();
     }
     private void update() {
+        for (int i = 0; i < viewerTools.length; i++) viewerTools[i].setSelected(i == mode);
         undoButton.setEnabled(!undo.isEmpty());
         redoButton.setEnabled(!redo.isEmpty());
         undoButton.setAlpha(undo.isEmpty() ? 0.4f : 1f);

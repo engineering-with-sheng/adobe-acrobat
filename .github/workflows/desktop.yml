@@ -1,11 +1,18 @@
 name: Package desktop apps
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional existing draft release tag'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
   desktop:
     name: ${{ matrix.asset }}
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -45,8 +52,21 @@ jobs:
           if ($files.Count -ne 1) { throw "Expected a single desktop archive" }
           New-Item -ItemType Directory -Force build/release | Out-Null
           Copy-Item -LiteralPath $files[0].FullName -Destination "build/release/${{ matrix.asset }}"
-      - uses: actions/upload-artifact@v4
+      - if: inputs.release_tag == ''
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
           path: build/release/${{ matrix.asset }}
           if-no-files-found: error
+      - if: inputs.release_tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $draft = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft --jq .isDraft
+          if ($draft -ne 'true') { throw 'Desktop files can only be uploaded to a draft release.' }
+          gh release upload $env:RELEASE_TAG "build/release/$env:ASSET" --repo $env:GITHUB_REPOSITORY

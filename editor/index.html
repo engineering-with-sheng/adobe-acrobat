@@ -87,17 +87,19 @@
         </select>
         <a class="btn contact-link" id="contactLink" href="https://engineering-with-sheng.github.io/cv-portfolio/">Contact</a>
 
-        <button class="btn ghost" id="btnShortcuts" title="Keyboard shortcuts">
-          <span style="font-family:var(--mono); font-size:12px;">?</span>
-        </button>
+        <button class="btn" id="btnShortcuts" type="button" aria-haspopup="dialog">Tools</button>
       </div>
 
       <input class="sr-only" type="file" id="fileInput" accept="application/pdf,image/*" multiple />
     </header>
 
+    <nav class="mobile-panes" aria-label="Workspace view">
+      <button class="btn" id="showPagesPane" type="button" aria-controls="pagesPane" aria-pressed="true">Pages</button>
+      <button class="btn" id="showPreviewPane" type="button" aria-controls="previewPane" aria-pressed="false">Preview</button>
+    </nav>
     <main id="pdfEditorView">
       <!-- Editor -->
-      <section class="panel" aria-label="PDF page editor">
+      <section class="panel" id="pagesPane" aria-label="PDF page editor">
         <div class="panel-header">
           <div class="panel-title">
             <h2 id="lblPagesTitle">Pages</h2>
@@ -171,7 +173,7 @@
       </section>
 
       <!-- Preview -->
-      <section class="panel" aria-label="Preview panel">
+      <section class="panel" id="previewPane" aria-label="Preview panel">
         <div class="panel-header">
           <div class="panel-title">
             <h2 id="lblPreviewTitle">Preview</h2>
@@ -354,6 +356,17 @@
     <button class="close" id="toastClose" aria-label="Close notification">✕</button>
   </div>
 
+
+  <dialog id="toolDialog" class="command-palette" aria-labelledby="toolDialogTitle">
+    <div class="command-header">
+      <h2 id="toolDialogTitle">Tools</h2>
+      <button class="btn" id="closeTools" type="button">Close</button>
+    </div>
+    <label id="toolSearchLabel" for="toolSearch">Find a tool</label>
+    <input type="search" id="toolSearch" autocomplete="off">
+    <p id="toolEmpty" role="status" hidden>No matching tools.</p>
+    <ul id="toolResults"></ul>
+  </dialog>
 
   <!-- Page editor modal -->
   <div class="modal" id="editorModal" aria-hidden="true">
