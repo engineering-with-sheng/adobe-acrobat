@@ -48,11 +48,11 @@ $aapt2 = Join-Path $BuildTools 'aapt2.exe'
 $assets = Join-Path $unpacked 'assets'
 Copy-Item -LiteralPath (Join-Path $repo 'app/licenses') -Destination $assets -Recurse -Force
 & $aapt2 compile --dir (Join-Path $repo 'app/res') -o $resources
-& $aapt2 link -I $AndroidJar --manifest (Join-Path $repo 'app/AndroidManifest.xml') -A $assets -o $unsigned $resources
+& $aapt2 link -I $AndroidJar --manifest (Join-Path $repo 'app/AndroidManifest.xml') -o $unsigned $resources
 Push-Location $dex
 try {
     $dexFiles = @(Get-ChildItem -Filter 'classes*.dex' | ForEach-Object Name)
-    & $jar --update --file $unsigned @dexFiles
+    & $jar --update --file $unsigned @dexFiles -C $unpacked assets
 } finally { Pop-Location }
 & (Join-Path $BuildTools 'zipalign.exe') -f 4 $unsigned $aligned
 & (Join-Path $BuildTools 'apksigner.bat') sign --ks $Keystore --ks-key-alias paperline --ks-pass env:PAPERLINE_KEY_PASSWORD --out $apk $aligned
