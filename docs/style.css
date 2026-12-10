@@ -17,6 +17,9 @@ h1{font-size:clamp(65px,8.8vw,126px);line-height:.91;letter-spacing:-.075em;marg
 .download{display:inline-flex;gap:12px;align-items:center;min-height:57px;background:var(--green);color:white;text-decoration:none;padding:12px 23px;border-radius:10px;font-weight:730;margin-top:11px}
 .download:hover{background:#245d4b}
 .download span{font-size:24px;line-height:1}
+.download-actions{display:flex;flex-wrap:wrap;gap:10px}
+.download.secondary{color:var(--green);background:transparent;border:1px solid var(--green)}
+.download.secondary:hover{background:#e0e8da}
 .details{font-size:13px;color:var(--quiet);margin-top:13px}
 .stage{height:472px;background:#dce6d0;border-radius:26px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at 60% 36%,#e6efdb,#b7cdb9)}
 .phone{width:248px;padding:9px;border-radius:30px;background:#132b24;color:var(--green);box-shadow:0 30px 44px #163c3752;transform:rotate(-8deg);border:1px solid #48655b}
@@ -42,4 +45,10 @@ h1{font-size:clamp(65px,8.8vw,126px);line-height:.91;letter-spacing:-.075em;marg
 .install h2{font-size:35px;margin:0 0 12px}
 .install li{padding-bottom:8px}
 footer{border-top:1px solid var(--line);font-size:14px}
+.desktop{border-top:1px solid var(--line)}
+.desktop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px;margin-top:18px}
+.desktop-grid article{border:1px solid var(--line);border-radius:14px;padding:16px}
+.desktop-grid h3{font-size:18px;margin:0 0 4px}
+.desktop-grid a{display:flex;font-size:14px;min-height:48px;padding:8px 13px}
+@media(max-width:370px){nav a:nth-child(1){display:none}}
 @media(max-width:700px){.wrap{width:calc(100% - 36px)}.hero{grid-template-columns:1fr;gap:23px;padding-block:28px 34px}.stage{height:400px}.phone{transform:rotate(-6deg) scale(.9)}.features{grid-template-columns:1fr;gap:18px}nav{gap:12px}.masthead{padding-block:14px}h1{font-size:clamp(60px,14vw,95px)}}
