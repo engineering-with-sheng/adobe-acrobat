@@ -69,4 +69,4 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $draft = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json isDraft --jq .isDraft
           if ($draft -ne 'true') { throw 'Desktop files can only be uploaded to a draft release.' }
-          gh release upload $env:RELEASE_TAG "build/release/$env:ASSET" --repo $env:GITHUB_REPOSITORY
+          gh release upload $env:RELEASE_TAG "build/release/$env:ASSET" --clobber --repo $env:GITHUB_REPOSITORY

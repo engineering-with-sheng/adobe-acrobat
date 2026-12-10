@@ -1307,7 +1307,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
       tabHelp.focus({preventScroll: true});
     }
 
-    function renderTools() {
+    function availableTools() {
       const mod = modKeyName();
       const commands = isImagePdfMode()
         ? [[imagePdfAddBtn, "img_add"], [imagePdfSortBtn, "img_sort"],
@@ -1319,11 +1319,21 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
            [$("#moveLater"), "later"], [btnDelete, "delete"], [btnSelectAll, "select_all"]];
       if (pages.length && !isImagePdfMode()) commands.push([null, "grayscale_export", "", exportGrayscale]);
       commands.push([null, "guide", "", showGuide]);
+      return commands.filter(([control]) => !control?.disabled);
+    }
+
+    function invokeTool([control, , , run]) {
+      if (run) run();
+      else control.click();
+    }
+
+    function renderTools() {
       const query = searchKey(toolSearch.value.trim());
-      const matches = commands.filter(([control, key]) => !control?.disabled && searchKey(t(key)).includes(query));
+      const matches = availableTools().filter(([, key]) => searchKey(t(key)).includes(query));
       toolResults.replaceChildren();
       $("#toolEmpty").hidden = matches.length !== 0;
-      for (const [control, key, shortcut, run] of matches) {
+      for (const command of matches) {
+        const [, key, shortcut] = command;
         const item = document.createElement("li");
         const action = document.createElement("button");
         action.type = "button";
@@ -1337,8 +1347,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
         action.addEventListener("click", () => {
           toolDialog.close();
           resetTouchTools();
-          if (run) run();
-          else control.click();
+          invokeTool(command);
         });
         item.append(action);
         toolResults.append(item);
@@ -1347,6 +1356,16 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
 
     function openTools() {
       if (toolDialog.open || isEditorOpen()) return;
+      if (isAndroid && window.PaperlineAndroid?.showTools) {
+        const commands = availableTools().filter(([, key]) => key !== "import" && key !== "img_add");
+        const grayIndex = commands.findIndex(([, key]) => key === "grayscale_export");
+        window.paperlineChooseTool = (index, confirmed) => {
+          if (index === grayIndex && confirmed) exportGrayscale(true);
+          else if (commands[index]) invokeTool(commands[index]);
+        };
+        window.PaperlineAndroid.showTools(t("tools"), JSON.stringify(commands.map(([, key]) => t(key))), grayIndex);
+        return;
+      }
       toolTrigger = document.activeElement;
       toolSearch.value = "";
       renderTools();

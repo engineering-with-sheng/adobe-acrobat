@@ -1,6 +1,7 @@
 package dev.paperline.pdf;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
@@ -18,6 +19,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import org.json.JSONArray;
+import org.json.JSONException;
 
 import java.io.*;
 import java.util.ArrayList;
@@ -198,6 +201,27 @@ public final class StudioActivity extends Activity {
     }
 
     private final class SaveBridge {
+        @JavascriptInterface public void showTools(String title, String actions, int grayscaleIndex) {
+            try {
+                JSONArray entries = new JSONArray(actions);
+                String[] labels = new String[entries.length()];
+                for (int i = 0; i < labels.length; i++) labels[i] = entries.getString(i);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    new AlertDialog.Builder(StudioActivity.this).setTitle(title).setItems(labels, (dialog, index) -> {
+                        String select = "window.paperlineChooseTool(" + index + ",true)";
+                        if (index == grayscaleIndex) {
+                            new AlertDialog.Builder(StudioActivity.this).setTitle(R.string.grayscale_copy)
+                                    .setMessage(R.string.grayscale_details).setNegativeButton(R.string.cancel, null)
+                                    .setPositiveButton(R.string.save_copy_short, (confirm, action) ->
+                                            editor.evaluateJavascript(select, null)).show();
+                        } else editor.evaluateJavascript(select, null);
+                    })
+                            .setNegativeButton(R.string.cancel, null).show();
+                });
+            } catch (JSONException ignored) {}
+        }
+
         @JavascriptInterface public synchronized boolean beginSave(String filename) {
             if (staging != null || filename == null) return false;
             try {
