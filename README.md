@@ -1,24 +1,31 @@
 # Paperline PDF
 
-A free Android PDF app by Sheng Qi. [Open the download page](https://engineering-with-sheng.github.io/adobe-acrobat/) · [Contact](https://engineering-with-sheng.github.io/cv-portfolio/)
+A free PDF app by Sheng Qi for Android, macOS, Linux, and Windows. [Open the download page](https://engineering-with-sheng.github.io/adobe-acrobat/) · [Contact](https://engineering-with-sheng.github.io/cv-portfolio/)
 
 Paperline works on Android 8.0 and later. It has no account, payment, app activation, network permission, or analytics. Android grants file access through the system picker.
 
 - Open PDFs, including password-protected documents, and search selectable text.
-- Zoom, navigate by page, reopen recent files, and share PDFs.
-- Draw, highlight, add text, fill AcroForm text fields, and draw a visible signature.
+- Pinch to zoom, swipe left and right to turn pages in Read mode, reopen recent files, and share PDFs.
+- Draw, highlight, add text, fill AcroForm text fields, and draw a visible signature. Undo and redo edits while the PDF is open.
+- Choose English, French, or Simplified Chinese from the home screen.
+- Reorder pages in a PDF or arrange the input files before combining them.
 - Save marks into a separate PDF copy. Drawn signatures are visual signatures.
 - Combine PDFs, convert images to PDF, rotate a page in a copy, or extract the current page.
 
+Open **Advanced editor** on Android to access the shared desktop editor. It supports thumbnail-based page organization, insert, delete, copy, cut and paste, page previews, ink, text and image overlays, highlighting, cover-up boxes, drawn signatures, experimental replacement of some existing PDF text, and configurable image-to-PDF conversion. A cover-up box visually obscures content. Use a dedicated redaction tool for permanent removal of sensitive content.
+
 ## Build
 
-Use PowerShell 7 on Windows with JDK 17 or newer, Android SDK Platform 35, and Android SDK Build Tools 36.0.0. Set `JAVA_HOME` to the JDK. Create your own PKCS#12 signing key with the alias `paperline` and supply its password in the local `PAPERLINE_KEY_PASSWORD` environment variable. Keep the key and password outside the checkout.
+Use PowerShell 7 on Windows with Node.js 24, JDK 17 or newer, Android SDK Platform 35, and Android SDK Build Tools 36.0.0. Set `JAVA_HOME` to the JDK. Create your own PKCS#12 signing key with the alias `paperline` and supply its password in the local `PAPERLINE_KEY_PASSWORD` environment variable. Keep the key and password outside the checkout.
 
 ```powershell
+npm ci
 ./build.ps1 -AndroidJar <path-to-android.jar> -BuildTools <path-to-build-tools> -Keystore <path-to-signing-key>
 ```
 
 The script downloads pinned dependencies from Maven Central and verifies the resulting signature. Output is `build/paperline.apk`.
+
+For desktop, run `npm ci` and `npm run desktop` to launch in development, or run `npm run package:desktop` on the target OS. The desktop workflow packages Windows and Linux x64 and macOS Apple silicon and Intel downloads.
 
 ## Source and dependencies
 

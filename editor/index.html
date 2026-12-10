@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Paperline PDF</title>
+  <meta name="description" content="Standalone PDF page editor: reorder, delete, combine PDFs and images, image-to-PDF. Drag & drop. Copy/Cut/Paste. Undo/Redo. Export in original quality." />
+  <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="platform.css">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; font-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+</head>
+
+<body>
+  <div class="app" id="app">
+    <header>
+      <div class="brand"><button class="btn" id="returnToFiles" type="button">←</button>
+        <div class="logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M8 3h8a2 2 0 0 1 2 2v13a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M9 7h6M9 11h6M9 15h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Paperline PDF</h1>
+          <div class="sub" id="lblBrandSub">Reorder • Delete • Combine PDFs and images • Export (original quality)</div>
+        </div>
+      </div>
+
+      <div class="app-tabs" role="tablist" aria-label="App tabs">
+        <button class="app-tab active" id="mainTabEditor" type="button" role="tab" aria-selected="true">PDF Editor</button>
+        <button class="app-tab" id="mainTabImagePdf" type="button" role="tab" aria-selected="false">Image → PDF</button>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn" id="btnImport" title="Import PDFs or images">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v10m0 0 4-4m-4 4-4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span id="lblImport">Import</span>
+        </button>
+
+        <button class="btn" id="btnUndo" disabled title="Undo (Ctrl/⌘ Z)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M9 14 4 9l5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M20 20a8 8 0 0 0-8-8H4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span id="lblUndo">Undo</span>
+        </button>
+
+        <button class="btn" id="btnRedo" disabled title="Redo (Ctrl/⌘ Y or Ctrl/⌘ Shift Z)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="m15 4 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 20a8 8 0 0 1 8-8h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span id="lblRedo">Redo</span>
+        </button>
+
+        <button class="btn danger" id="btnDelete" disabled title="Delete selected pages (Delete/Backspace)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 7h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M10 11v7M14 11v7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M6 7 7 20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span id="lblDelete">Delete</span>
+        </button>
+
+        <button class="btn" id="btnEdit" disabled title="Edit / Annotate selected page (E)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 20h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          </svg>
+          <span id="lblEdit">Edit</span>
+        </button>
+
+        <button class="btn primary" id="btnExport" disabled title="Export edited PDF">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 14V4m0 0 4 4m-4-4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span id="lblExport">Export PDF</span>
+        </button>
+
+        <select class="btn lang" id="btnLang" aria-label="Language">
+          <option value="en">English</option><option value="fr">Français</option><option value="zh">简体中文</option>
+        </select>
+        <a class="btn contact-link" id="contactLink" href="https://engineering-with-sheng.github.io/cv-portfolio/">Contact</a>
+
+        <button class="btn ghost" id="btnShortcuts" title="Keyboard shortcuts">
+          <span style="font-family:var(--mono); font-size:12px;">?</span>
+        </button>
+      </div>
+
+      <input class="sr-only" type="file" id="fileInput" accept="application/pdf,image/*" multiple />
+    </header>
+
+    <main id="pdfEditorView">
+      <!-- Editor -->
+      <section class="panel" aria-label="PDF page editor">
+        <div class="panel-header">
+          <div class="panel-title">
+            <h2 id="lblPagesTitle">Pages</h2>
+            <span class="meta" id="pagesMeta">Drop PDFs and images to start</span>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button class="btn" id="btnSelectAll" title="Select all (Ctrl/⌘ A)" disabled>
+              <span id="lblSelectAll">Select all</span>
+            </button>
+            <button class="btn" id="btnInvert" title="Invert selection" disabled>
+              <span id="lblInvert">Invert</span>
+            </button>
+            <button class="btn" id="btnClear" title="Clear workspace" disabled>
+              <span id="lblClear">Clear</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-body" id="editorBody">
+          <div class="page-actions" role="group" aria-label="Page actions">
+            <button class="btn" id="copyPages" type="button" disabled>Copy</button>
+            <button class="btn" id="cutPages" type="button" disabled>Cut</button>
+            <button class="btn" id="pastePages" type="button" disabled>Paste</button>
+            <button class="btn" id="moveEarlier" type="button" disabled>← Earlier</button>
+            <button class="btn" id="moveLater" type="button" disabled>Later →</button>
+          </div>
+                    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop PDF or image files here or click to import">
+            <div class="drop-left">
+              <div class="drop-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 3v10m0 0 4-4m-4 4-4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div>
+                <strong id="dzTitle">Drag & drop PDFs or images</strong>
+                <p id="dzDesc">Set an insertion point → then drop/import PDFs or images. Paste screenshots/images with <span class="kbd">Ctrl</span>+<span class="kbd">V</span>. Drag pages to reorder. <span class="kbd">Del</span> to delete. <span class="kbd">Ctrl</span>+<span class="kbd">Z</span>/<span class="kbd">Y</span> undo/redo. <span class="kbd">Ctrl</span>+<span class="kbd">C</span>/<span class="kbd">X</span>/<span class="kbd">V</span> copy/cut/paste.</p>
+              </div>
+            </div>
+
+            <div class="drop-right" aria-label="Import options">
+              <div class="insert-box image-dpi-box">
+                <label for="mainImageDpi" id="mainImageDpiLabel">Image print DPI</label>
+                <div class="insert-row">
+                  <input type="number" id="mainImageDpi" min="30" max="1200" step="1" value="300" inputmode="numeric" />
+                  <span class="insert-of">DPI</span>
+                </div>
+                <div class="insert-hint" id="mainImageDpiHint">Imported images become PDF pages at this print resolution.</div>
+              </div>
+              <div class="insert-box">
+                <label for="insertAfter" id="insertLabel">Insert after page</label>
+                <div class="insert-row">
+                  <input type="number" id="insertAfter" min="0" step="1" inputmode="numeric" placeholder="End" />
+                  <span class="insert-of" id="insertOf">of 0</span>
+                </div>
+                <div class="insert-hint" id="insertHint">Example: type 5 to insert between pages 5 & 6. Blank = end. 0 = start.</div>
+              </div>
+              <button class="btn" id="btnBrowse"><span id="lblBrowse">Browse…</span></button>
+            </div>
+          </div>
+
+          <div id="pagesEmpty" class="empty">
+            <strong id="lblPagesEmptyTitle">No pages yet.</strong>
+            <div id="lblPagesEmptyDesc" style="margin-top:6px;">
+              Drop one or more PDFs or images to combine them, then reorder, delete, copy/paste pages, and export.
+            </div>
+          </div>
+
+          <div class="pages-grid" id="pagesGrid" aria-label="Pages grid"></div>
+        </div>
+      </section>
+
+      <!-- Preview -->
+      <section class="panel" aria-label="Preview panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <h2 id="lblPreviewTitle">Preview</h2>
+            <span class="meta" id="previewMeta">Live preview of the edited PDF</span>
+          </div>
+          <div class="right-tabs" role="tablist" aria-label="Preview tabs">
+            <button class="tab active" id="tabPreview" role="tab" aria-selected="true"><span id="lblTabPreview">Preview</span></button>
+            <button class="tab" id="tabHelp" role="tab" aria-selected="false"><span id="lblTabGuide">Guide</span></button>
+          </div>
+        </div>
+
+        <div class="preview-wrap">
+          <div class="preview-controls" id="previewControls">
+            <div class="left">
+              <span id="previewStatus">Ready</span>
+              <label class="toggle" title="Auto-refresh preview after edits">
+                <input type="checkbox" id="autoPreview" checked />
+                <span id="lblAuto">Auto</span>
+              </label>
+              <div class="zoom" title="Preview zoom">
+                <span id="lblZoom" style="color:var(--muted)">Zoom</span>
+                <input type="range" id="zoomRange" min="60" max="160" value="100" />
+                <span id="zoomLabel" style="min-width:34px; text-align:right">100%</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button class="btn" id="btnRefreshPreview" title="Refresh preview"><span id="lblRefresh">Refresh</span></button>
+            </div>
+          </div>
+
+          <div class="panel-body preview-body" id="previewBody">
+            <div id="previewEmpty" class="empty">
+              <strong id="lblPreviewEmptyTitle">Nothing to preview.</strong>
+              <div id="lblPreviewEmptyDesc" style="margin-top:6px;">Import PDFs or images on the left to start editing.</div>
+            </div>
+
+            <div class="preview-stack" id="previewStack"></div>
+
+            <div class="help" id="helpPanel" style="display:none;"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+
+
+    <!-- V7: dedicated Image → PDF workspace -->
+    <section class="panel image-pdf-view" id="imagePdfView" aria-label="Image to PDF workspace">
+      <div class="panel-header">
+        <div class="panel-title">
+          <h2>Image → PDF</h2>
+          <span class="meta" id="imagePdfMeta">Drop images, set print DPI, export a PDF</span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn" id="imagePdfAddBtn" type="button">Add images…</button>
+          <button class="btn" id="imagePdfSortBtn" type="button">Sort by name</button>
+          <button class="btn danger" id="imagePdfClearBtn" type="button" disabled>Clear</button>
+          <button class="btn" id="imagePdfAddToEditorBtn" type="button" disabled>Add to PDF Editor</button>
+          <button class="btn primary" id="imagePdfExportBtn" type="button" disabled>Create PDF</button>
+        </div>
+      </div>
+
+      <div class="panel-body image-pdf-panel-body">
+        <div class="image-pdf-body">
+          <div class="image-pdf-main">
+            <div class="image-pdf-dropzone" id="imagePdfDropzone" role="button" tabindex="0" aria-label="Drop images here or click to add images">
+              <div class="drop-left">
+                <div class="drop-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 17l5-5 4 4 2-2 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7"/>
+                    <path d="M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" fill="currentColor"/>
+                  </svg>
+                </div>
+                <div>
+                  <strong>Drag & drop images</strong>
+                  <p>Paste, drop, or browse. One PDF page per image. Use DPI presets for print quality.</p>
+                </div>
+              </div>
+              <button class="btn" type="button" id="imagePdfBrowseBtn">Browse…</button>
+            </div>
+
+            <div id="imagePdfEmpty" class="empty">
+              <strong>No images yet.</strong>
+              <div style="margin-top:6px;">Add JPEG, PNG, WebP, GIF, BMP, SVG, or any image format your browser can decode.</div>
+            </div>
+            <div class="imgpdf-grid" id="imagePdfGrid" aria-label="Image list"></div>
+          </div>
+
+          <aside class="image-pdf-settings" aria-label="Image to PDF settings">
+            <div class="setting-group">
+              <label for="imagePdfDpi">Target print DPI</label>
+              <input type="number" id="imagePdfDpi" min="30" max="1200" step="1" value="300" inputmode="numeric" />
+              <div class="dpi-presets" id="imagePdfDpiPresets" aria-label="DPI presets">
+                <button class="dpi-preset" type="button" data-dpi="90">90</button>
+                <button class="dpi-preset" type="button" data-dpi="150">150</button>
+                <button class="dpi-preset" type="button" data-dpi="200">200</button>
+                <button class="dpi-preset active" type="button" data-dpi="300">300</button>
+                <button class="dpi-preset" type="button" data-dpi="600">600</button>
+                <button class="dpi-preset" type="button" data-dpi="1200">1200</button>
+              </div>
+            </div>
+
+            <div class="setting-group">
+              <label for="imagePdfResolutionMode">Resolution mode</label>
+              <select id="imagePdfResolutionMode">
+                <option value="limit" selected>Limit to target DPI</option>
+                <option value="original">Keep original pixels</option>
+              </select>
+            </div>
+
+            <div class="setting-group">
+              <label for="imagePdfPageSize">Page size</label>
+              <select id="imagePdfPageSize">
+                <option value="match" selected>Match each image at selected DPI</option>
+                <option value="a4">A4</option>
+                <option value="letter">Letter</option>
+              </select>
+              <label for="imagePdfOrientation">Orientation</label>
+              <select id="imagePdfOrientation">
+                <option value="auto" selected>Auto from image</option>
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </div>
+
+            <div class="setting-group">
+              <label for="imagePdfFit">Image placement</label>
+              <select id="imagePdfFit">
+                <option value="contain" selected>Fit entire image</option>
+                <option value="cover">Crop to fill page</option>
+                <option value="stretch">Stretch to page</option>
+              </select>
+              <div class="setting-row">
+                <label for="imagePdfMargin">Margin, inches</label>
+                <input type="number" id="imagePdfMargin" min="0" max="2" step="0.05" value="0" />
+              </div>
+              <div class="setting-row">
+                <label for="imagePdfQuality">JPEG quality</label>
+                <input type="number" id="imagePdfQuality" min="0.1" max="1" step="0.05" value="0.95" />
+              </div>
+              <div class="setting-row">
+                <label for="imagePdfMaxSide">Max embedded side, px</label>
+                <input type="number" id="imagePdfMaxSide" min="0" max="30000" step="100" value="0" />
+              </div>
+              <label for="imagePdfBg">Background</label>
+              <input type="color" id="imagePdfBg" value="#ffffff" />
+            </div>
+
+            <div class="setting-group">
+              <div class="imgpdf-summary" id="imagePdfSummary">No images loaded.</div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <input class="sr-only" type="file" id="imagePdfFileInput" accept="image/*" multiple />
+    </section>
+
+
+    <div class="statusbar" role="status" aria-live="polite">
+      <div class="left">
+        <span class="pill"><span id="lblPages">Pages:</span> <strong id="statPages" style="color:var(--text)">0</strong></span>
+        <span class="pill"><span id="lblSelected">Selected:</span> <strong id="statSel" style="color:var(--text)">0</strong></span>
+        <span class="pill"><span id="lblClipboard">Clipboard:</span> <strong id="statClip" style="color:var(--text)">0</strong></span>
+      </div>
+      <div class="right" id="hint">
+        Drag PDFs and images in • Drag pages to reorder • Export when ready
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="alert" aria-live="assertive">
+    <div class="ticon" id="toastIcon" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+        <path d="M12 22s8-4 8-10V6l-8-4-8 4v6c0 6 8 10 8 10Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="ttext" id="toastText">…</div>
+    <button class="close" id="toastClose" aria-label="Close notification">✕</button>
+  </div>
+
+
+  <!-- Page editor modal -->
+  <div class="modal" id="editorModal" aria-hidden="true">
+    <div class="backdrop" id="editorBackdrop"></div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="Page editor">
+      <div class="editor-topbar">
+        <button class="btn" id="editorClose" type="button" title="Close (Esc)">← <span id="lblEditorBack">Back</span></button>
+        <div class="editor-history">
+          <button class="btn" id="editUndo" type="button" disabled>↶</button>
+          <button class="btn" id="editRedo" type="button" disabled>↷</button>
+        </div>
+        <div class="editor-head">
+          <div class="title" id="editorTitle">Edit page</div>
+          <div class="sub" id="editorSub">Annotate, highlight, sign, and overlay text/images</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <div class="zoom" title="Editor zoom">
+            <span id="lblEditorZoom" style="color:var(--muted)">Zoom</span>
+            <input type="range" id="editorZoomRange" min="60" max="220" value="110" />
+            <span id="editorZoomLabel" style="min-width:44px; text-align:right">110%</span>
+          </div>
+          <button class="btn" id="btnFit" type="button" title="Fit page">Fit</button>
+        </div>
+      </div>
+
+      <div class="editor-main">
+        <div class="editor-canvas" id="editorCanvasScroll">
+          <div class="stage" id="editorStage">
+            <canvas id="editPdfCanvas"></canvas>
+            <canvas id="editOverlayCanvas"></canvas>
+            <textarea id="floatingText" class="floating-text" style="display:none" placeholder="Type…"></textarea>
+            <div id="floatingTextBar" class="floating-text-bar" style="display:none">
+              <button type="button" class="mini-btn" id="floatingTextDone">Done</button>
+              <button type="button" class="mini-btn ghost" id="floatingTextCancel">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="editor-side">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div style="font-size:12px; color:var(--muted);" id="editorPageMeta">—</div>
+            <span class="badge" id="editorDirtyBadge" style="display:none;">edited</span>
+          </div>
+
+          <div class="tool-grid" role="toolbar" aria-label="Annotation tools">
+            <button class="tool-btn active" id="toolSelect" type="button"><span id="lblToolSelect">Select</span><span class="tag">S</span></button>
+            <button class="tool-btn" id="toolText" type="button"><span id="lblToolText">Text</span><span class="tag">T</span></button>
+            <button class="tool-btn" id="toolNativeText" type="button"><span id="lblToolNativeText">PDF Text</span><span class="tag">R</span></button>
+            <button class="tool-btn" id="toolHighlight" type="button"><span id="lblToolHighlight">Highlight</span><span class="tag">H</span></button>
+            <button class="tool-btn" id="toolPen" type="button"><span id="lblToolPen">Pen</span><span class="tag">P</span></button>
+            <button class="tool-btn" id="toolWhiteout" type="button"><span id="lblToolWhiteout">Whiteout</span><span class="tag">W</span></button>
+            <button class="tool-btn" id="toolBox" type="button"><span id="lblToolBox">Box</span><span class="tag">B</span></button>
+            <button class="tool-btn" id="toolImage" type="button"><span id="lblToolImage">Image</span><span class="tag">I</span></button>
+            <button class="tool-btn" id="toolSign" type="button"><span id="lblToolSign">Sign</span><span class="tag">G</span></button>
+          </div>
+
+          <div class="prop">
+            <div class="prop-row">
+              <span id="lblPropColor">Color</span>
+              <input type="color" id="propColor" value="#ffeb3b" />
+            </div>
+            <div class="prop-row">
+              <span id="lblPropOpacity">Opacity</span>
+              <input type="range" id="propOpacity" min="10" max="100" value="35" />
+              <span id="propOpacityLabel" style="min-width:42px; text-align:right">35%</span>
+            </div>
+            <div class="prop-row">
+              <span id="lblPropWidth">Width</span>
+              <input type="range" id="propWidth" min="1" max="24" value="4" />
+              <span id="propWidthLabel" style="min-width:42px; text-align:right">4</span>
+            </div>
+            <div class="prop-row">
+              <span id="lblPropFont">Font</span>
+              <span class="badge">Helvetica</span>
+            </div>
+            <div class="prop-row">
+              <span id="lblPropSize">Text size</span>
+              <input type="range" id="propFontSize" min="8" max="64" value="16" />
+              <span id="propFontSizeLabel" style="min-width:42px; text-align:right">16</span>
+            </div>
+          </div>
+
+          <div class="editor-actions">
+            <button class="btn danger" id="btnDelItem" type="button" disabled><span id="lblDelItem">Delete item</span></button>
+            <button class="btn danger" id="btnClearEdits" type="button" disabled><span id="lblClearEdits">Clear page edits</span></button>
+          </div>
+
+          <div class="mini-help" id="editorMiniHelp">
+            Tip: highlight, annotate, sign, or “edit” by placing whiteout + new text/image on top.<br/>
+            <span class="kbd">Esc</span> close • <span class="kbd">Del</span> delete item • <span class="kbd">Ctrl</span>+<span class="kbd">Z</span>/<span class="kbd">Y</span> undo/redo
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Signature modal -->
+  <div class="modal" id="sigModal" aria-hidden="true">
+    <div class="backdrop" id="sigBackdrop"></div>
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="Signature">
+      <div class="editor-topbar">
+        <div class="editor-head">
+          <div class="title" id="sigTitle">Create signature</div>
+          <div class="sub" id="sigSub">Draw with mouse / trackpad / finger</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn" id="sigClear" type="button">Clear</button>
+          <button class="btn primary" id="sigSave" type="button">Use signature</button>
+          <button class="btn" id="sigCancel" type="button">Cancel</button>
+        </div>
+      </div>
+      <div style="padding:14px; min-height:0; overflow:auto;">
+        <canvas id="sigCanvas" class="sig-pad" width="900" height="300" aria-label="Signature pad"></canvas>
+        <div style="margin-top:10px; color:var(--muted); font-size:12px; line-height:1.35;" id="sigHint">
+          Tip: keep it large and clear. You’ll place it on a page after saving.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input class="sr-only" type="file" id="imgInput" accept="image/*" />
+
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script src="vendor/pako.min.js"></script>
+  <script type="module" src="editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "name": "paperline-pdf",
+  "productName": "Paperline PDF",
+  "version": "0.2.0",
+  "description": "Offline PDF editor by Sheng Qi",
+  "author": "Sheng Qi",
+  "license": "CC0-1.0",
+  "private": true,
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "prepare:editor": "node desktop/prepare-assets.mjs",
+    "desktop": "npm run prepare:editor && electron .",
+    "package:desktop": "npm run prepare:editor && electron-builder"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "pako": "2.1.0",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438"
+  },
+  "build": {
+    "appId": "dev.paperline.pdf",
+    "directories": {
+      "output": "build/desktop",
+      "buildResources": "desktop"
+    },
+    "files": [
+      "desktop/main.cjs",
+      "build/editor/**/*",
+      "COPYING"
+    ],
+    "win": { "target": "zip", "icon": "desktop/icon.png" },
+    "mac": { "target": "zip", "icon": "desktop/icon.png", "identity": "-", "category": "public.app-category.productivity" },
+    "linux": { "target": "tar.gz", "icon": "desktop/icon.png", "category": "Office" }
+  }
+}

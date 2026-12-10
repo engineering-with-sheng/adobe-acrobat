@@ -1,12 +1,16 @@
 package dev.paperline.pdf;
 
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.PointF;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.pdmodel.PDPage;
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream;
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font;
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
 import com.tom_roush.pdfbox.util.Matrix;
 import java.io.IOException;
@@ -41,12 +45,7 @@ final class PdfEdits {
             try (PDPageContentStream stream = new PDPageContentStream(
                     pdf, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
                 if (mark.text != null) {
-                    stream.beginText();
-                    stream.setNonStrokingColor(Color.red(mark.color), Color.green(mark.color), Color.blue(mark.color));
-                    stream.setFont(PDType1Font.HELVETICA, 12);
-                    stream.setTextMatrix(Matrix.getRotateInstance(Math.toRadians(rotation), origin.x, origin.y));
-                    stream.showText(mark.text);
-                    stream.endText();
+                    writeText(pdf, stream, mark, origin, rotation);
                     continue;
                 }
                 if (mark.color == HIGHLIGHT) {
@@ -67,6 +66,55 @@ final class PdfEdits {
                 stream.stroke();
             }
         }
+    }
+
+    static void reorderPages(PDDocument pdf, List<Integer> order) {
+        List<PDPage> pages = new ArrayList<>(order.size());
+        for (PDPage page : pdf.getPages()) {
+            // Reparenting pages to the root would otherwise drop inherited properties.
+            page.setResources(page.getResources());
+            page.setMediaBox(page.getMediaBox());
+            page.setCropBox(page.getCropBox());
+            page.setRotation(page.getRotation());
+            pages.add(page);
+        }
+        for (int i = pages.size() - 1; i >= 0; i--) pdf.removePage(i);
+        for (int index : order) pdf.addPage(pages.get(index));
+    }
+
+    private static void writeText(PDDocument pdf, PDPageContentStream stream, Mark mark,
+                                  PointF origin, int rotation) throws IOException {
+        Matrix position = Matrix.getRotateInstance(Math.toRadians(rotation), origin.x, origin.y);
+        try {
+            PDType1Font.HELVETICA.encode(mark.text);
+        } catch (IllegalArgumentException unsupportedGlyph) {
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            paint.setColor(mark.color);
+            paint.setTextSize(36);
+            Paint.FontMetrics metrics = paint.getFontMetrics();
+            float width = Math.max(1, paint.measureText(mark.text) + 4);
+            float height = metrics.bottom - metrics.top;
+            float scale = Math.min(1f, 4096f / width);
+            Bitmap text = Bitmap.createBitmap(Math.max(1, (int) Math.ceil(width * scale)),
+                    Math.max(1, (int) Math.ceil(height * scale)), Bitmap.Config.ARGB_8888);
+            try {
+                Canvas canvas = new Canvas(text);
+                canvas.scale(scale, scale);
+                canvas.drawText(mark.text, 1, -metrics.top, paint);
+                stream.transform(position);
+                stream.drawImage(LosslessFactory.createFromImage(pdf, text),
+                        -1f / 3f, -metrics.bottom / 3f, width / 3f, height / 3f);
+            } finally {
+                text.recycle();
+            }
+            return;
+        }
+        stream.beginText();
+        stream.setNonStrokingColor(Color.red(mark.color), Color.green(mark.color), Color.blue(mark.color));
+        stream.setFont(PDType1Font.HELVETICA, 12);
+        stream.setTextMatrix(position);
+        stream.showText(mark.text);
+        stream.endText();
     }
 
     private static PointF map(PDRectangle box, int rotation, PointF visual) {

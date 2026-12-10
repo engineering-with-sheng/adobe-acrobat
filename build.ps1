@@ -34,21 +34,27 @@ $crypto = foreach ($name in 'bcprov-jdk15to18','bcpkix-jdk15to18','bcutil-jdk15t
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin' } else { '' }
 $javac = if ($java) { Join-Path $java 'javac.exe' } else { 'javac.exe' }
 $jar = if ($java) { Join-Path $java 'jar.exe' } else { 'jar.exe' }
-$sources = @(Get-ChildItem (Join-Path $repo 'app/src') -Filter '*.java' -Recurse).FullName
+$resources = Join-Path $build 'resources.zip'
+$unsigned = Join-Path $build 'unsigned.apk'
+$generated = Join-Path $build 'generated'
+$aapt2 = Join-Path $BuildTools 'aapt2.exe'
+New-Item -ItemType Directory -Force $generated | Out-Null
+& $aapt2 compile --dir (Join-Path $repo 'app/res') -o $resources
+& $aapt2 link -I $AndroidJar --manifest (Join-Path $repo 'app/AndroidManifest.xml') --java $generated -o $unsigned $resources
+$sources = @(Get-ChildItem -Path (Join-Path $repo 'app/src'),$generated -Filter '*.java' -Recurse).FullName
 & $javac --release 11 -encoding UTF-8 -classpath "$AndroidJar;$pdfbox" -d $classes @sources
 $appJar = Join-Path $build 'paperline-classes.jar'
 & $jar --create --file $appJar -C $classes .
 & (Join-Path $BuildTools 'd8.bat') --min-api 26 --lib $AndroidJar --output $dex $appJar $pdfbox @crypto
 
-$resources = Join-Path $build 'resources.zip'
-$unsigned = Join-Path $build 'unsigned.apk'
 $aligned = Join-Path $build 'aligned.apk'
 $apk = Join-Path $build 'paperline.apk'
-$aapt2 = Join-Path $BuildTools 'aapt2.exe'
 $assets = Join-Path $unpacked 'assets'
 Copy-Item -LiteralPath (Join-Path $repo 'app/licenses') -Destination $assets -Recurse -Force
-& $aapt2 compile --dir (Join-Path $repo 'app/res') -o $resources
-& $aapt2 link -I $AndroidJar --manifest (Join-Path $repo 'app/AndroidManifest.xml') -o $unsigned $resources
+Push-Location $repo
+try {
+    node desktop/prepare-assets.mjs (Join-Path $assets 'editor')
+} finally { Pop-Location }
 Push-Location $dex
 try {
     $dexFiles = @(Get-ChildItem -Filter 'classes*.dex' | ForEach-Object Name)

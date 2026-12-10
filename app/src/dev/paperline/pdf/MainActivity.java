@@ -3,13 +3,20 @@ package dev.paperline.pdf;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.pdf.LoadParams;
+import android.graphics.pdf.PdfRenderer;
+import android.graphics.pdf.RenderParams;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.view.*;
 import android.widget.*;
@@ -23,6 +30,8 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
+import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import org.json.JSONArray;
 
 public final class MainActivity extends Activity {
@@ -32,14 +41,60 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final List<PdfEdits.Mark> marks = new ArrayList<>();
     private final Map<String, String> fields = new LinkedHashMap<>();
+    private final Deque<Edit> undo = new ArrayDeque<>();
+    private final Deque<Edit> redo = new ArrayDeque<>();
+    private List<Integer> pageOrder = Collections.emptyList();
     private LinearLayout root;
     private PageView pageView;
     private TextView pageLabel, hint;
+    private Button undoButton, redoButton;
     private Uri source, lastExport;
     private int page, pageCount, mode, copies, generation, renderVersion;
     private String name;
     private boolean busy;
     private Bitmap bitmap;
+
+    private static final class Edit {
+        final Runnable apply, revert;
+        final boolean refreshPage;
+
+        Edit(Runnable apply, Runnable revert, boolean refreshPage) {
+            this.apply = apply;
+            this.revert = revert;
+            this.refreshPage = refreshPage;
+        }
+    }
+
+    private static final class RenderedPage {
+        final int pageCount;
+        final Bitmap bitmap;
+
+        RenderedPage(int pageCount, Bitmap bitmap) {
+            this.pageCount = pageCount;
+            this.bitmap = bitmap;
+        }
+    }
+
+    private static String languageTag(Context context) {
+        return context.getSharedPreferences("settings", MODE_PRIVATE).getString("language", "");
+    }
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(localizedContext(base));
+    }
+
+    static Context localizedContext(Context base) {
+        String tag = languageTag(base);
+        if (tag.isEmpty()) return base;
+        Configuration configuration = new Configuration();
+        configuration.setLocale(Locale.forLanguageTag(tag));
+        return base.createConfigurationContext(configuration);
+    }
+
+    @Override protected void onDestroy() {
+        worker.shutdownNow();
+        super.onDestroy();
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -62,12 +117,12 @@ public final class MainActivity extends Activity {
 
     private void leave(Runnable action) {
         if (busy) return;
-        if (marks.isEmpty() && fields.isEmpty()) action.run();
-        else new AlertDialog.Builder(this).setTitle("Leave this PDF?")
-                .setMessage("Save a copy to keep your unsaved changes.")
-                .setNegativeButton("Keep editing", null)
-                .setNeutralButton("Save copy", (d, w) -> { copies = 0; save(); })
-                .setPositiveButton("Discard changes", (d, w) -> action.run()).show();
+        if (!hasEdits()) action.run();
+        else new AlertDialog.Builder(this).setTitle(getString(R.string.leave_pdf))
+                .setMessage(getString(R.string.save_before_leaving))
+                .setNegativeButton(getString(R.string.keep_editing), null)
+                .setNeutralButton(getString(R.string.save_copy_short), (d, w) -> { copies = 0; save(); })
+                .setPositiveButton(getString(R.string.discard_changes), (d, w) -> action.run()).show();
     }
 
     private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
@@ -111,6 +166,9 @@ public final class MainActivity extends Activity {
         bitmap = null;
         marks.clear();
         fields.clear();
+        undo.clear();
+        redo.clear();
+        pageOrder = Collections.emptyList();
         lastExport = null;
         base();
         LinearLayout top = row();
@@ -118,37 +176,68 @@ public final class MainActivity extends Activity {
         brand.setPadding(dp(20), dp(10), 0, dp(10));
         brand.setTypeface(null, Typeface.BOLD);
         top.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        top.addView(button("Contact", this::contact));
+        top.addView(button(getString(R.string.language), this::chooseLanguage));
+        top.addView(button(getString(R.string.contact), this::contact));
         ScrollView scroll = new ScrollView(this);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(dp(20), dp(22), dp(20), dp(22));
         scroll.addView(list);
-        TextView title = label("Your PDFs", 38, INK);
+        TextView title = label(getString(R.string.your_pdfs), 38, INK);
         title.setTypeface(Typeface.create("serif", Typeface.NORMAL));
         list.addView(title);
-        list.addView(label("By Sheng Qi", 15, MUTED));
-        Button open = button("Open a PDF", () -> pick(OPEN, "application/pdf", false));
+        list.addView(label(getString(R.string.credit), 15, MUTED));
+        Button open = button(getString(R.string.open_pdf), () -> pick(OPEN, "application/pdf", false));
         open.setBackgroundTintList(ColorStateList.valueOf(GREEN));
         open.setBackground(shape(GREEN, 12));
         open.setTextColor(Color.WHITE);
         LinearLayout.LayoutParams openSize = new LinearLayout.LayoutParams(-1, dp(52));
         openSize.setMargins(0, dp(24), 0, dp(12));
         list.addView(open, openSize);
-        list.addView(button("Combine PDFs", () -> pick(MERGE, "application/pdf", true)));
-        list.addView(button("Images to PDF", () -> pick(IMAGES, "image/*", true)));
-        TextView recent = label("Recent", 23, INK);
+        list.addView(button(getString(R.string.combine_pdfs), () -> pick(MERGE, "application/pdf", true)));
+        list.addView(button(getString(R.string.images_to_pdf), () -> pick(IMAGES, "image/*", true)));
+        list.addView(button(getString(R.string.advanced_editor), () -> openStudio(false)));
+        TextView recent = label(getString(R.string.recent), 23, INK);
         recent.setPadding(0, dp(23), 0, dp(8));
         list.addView(recent);
         JSONArray items = recent();
-        if (items.length() == 0) list.addView(label("PDFs you open will appear here.", 15, MUTED));
+        if (items.length() == 0) list.addView(label(getString(R.string.no_recent), 15, MUTED));
         for (int i = 0; i < items.length(); i++) {
             Uri uri = Uri.parse(items.optString(i));
             Button entry = button(displayName(uri), () -> open(uri, ""));
             entry.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
             list.addView(entry, new LinearLayout.LayoutParams(-1, dp(55)));
         }
+    }
+
+    private void chooseLanguage() {
+        if (busy) return;
+        String[] tags = {"", "en", "fr", "zh-CN"};
+        String[] options = {getString(R.string.system_language), "English", "Français", "简体中文"};
+        String current = languageTag(this);
+        int selected = Arrays.asList(tags).indexOf(current);
+        new AlertDialog.Builder(this).setTitle(R.string.language)
+                .setSingleChoiceItems(options, selected, (dialog, index) -> {
+                    dialog.dismiss();
+                    if (tags[index].equals(current)) return;
+                    getSharedPreferences("settings", MODE_PRIVATE).edit().putString("language", tags[index]).apply();
+                    setIntent(new Intent(this, MainActivity.class));
+                    recreate();
+                }).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void openStudio(boolean withDocument) {
+        if (busy) return;
+        Intent studio = new Intent(this, StudioActivity.class);
+        if (withDocument) {
+            if (hasEdits() && lastExport == null) {
+                message(getString(R.string.save_before_advanced));
+                return;
+            }
+            studio.setData(lastExport == null ? source : lastExport);
+        }
+        startActivity(studio);
     }
 
     private GradientDrawable shape(int color, int corner) {
@@ -219,13 +308,26 @@ public final class MainActivity extends Activity {
                 for (int i = 0; i < selected.getItemCount(); i++) documents.add(selected.getItemAt(i).getUri());
             } else if (uri != null) documents.add(uri);
             if (documents.isEmpty() || request == MERGE && documents.size() < 2) {
-                message("Select at least two PDFs to combine.");
+                message(getString(R.string.select_two));
                 return;
             }
-            pendingInputs = documents;
-            pendingType = request;
-            destination(request == MERGE ? "Combined.pdf" : "Images.pdf", 5);
+            if (request == MERGE) {
+                List<String> filenames = new ArrayList<>();
+                for (Uri item : documents) filenames.add(displayName(item));
+                showOrder(R.string.reorder_files, originalOrder(documents.size()), filenames::get, ordered -> {
+                    List<Uri> arranged = new ArrayList<>();
+                    for (int index : ordered) arranged.add(documents.get(index));
+                    createDestination(request, arranged);
+                });
+            } else {
+                createDestination(request, documents);
+            }
         }
+    }
+    private void createDestination(int request, List<Uri> documents) {
+        pendingInputs = documents;
+        pendingType = request;
+        destination(request == MERGE ? "Combined.pdf" : "Images.pdf", 5);
     }
     private void persist(Uri uri) {
         try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
@@ -240,12 +342,10 @@ public final class MainActivity extends Activity {
     private void open(Uri uri, String key) {
         if (busy) return;
         busy = true;
-        message("Opening PDF…");
+        message(getString(R.string.opening_pdf));
         worker.execute(() -> {
-            try (PDDocument pdf = load(uri, key)) {
-                int count = pdf.getNumberOfPages();
-                if (count < 1) throw new IOException("PDF has no pages.");
-                Bitmap first = render(pdf, 0);
+            try {
+                RenderedPage first = render(uri, key, 0, Collections.emptyMap());
                 runOnUiThread(() -> {
                     busy = false;
                     generation++;
@@ -253,10 +353,13 @@ public final class MainActivity extends Activity {
                     password = key;
                     name = displayName(uri);
                     page = mode = copies = 0;
-                    pageCount = count;
-                    bitmap = first;
+                    pageCount = first.pageCount;
+                    pageOrder = originalOrder(pageCount);
+                    bitmap = first.bitmap;
                     marks.clear();
                     fields.clear();
+                    undo.clear();
+                    redo.clear();
                     lastExport = null;
                     remember(uri);
                     viewer();
@@ -266,42 +369,124 @@ public final class MainActivity extends Activity {
                     busy = false;
                     EditText value = new EditText(this);
                     value.setInputType(129);
-                    new AlertDialog.Builder(this).setTitle("PDF password").setView(value)
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Open", (d, w) -> open(uri, value.getText().toString())).show();
+                    new AlertDialog.Builder(this).setTitle(getString(R.string.pdf_password)).setView(value)
+                            .setNegativeButton(getString(R.string.cancel), null)
+                            .setPositiveButton(getString(R.string.open), (d, w) -> open(uri, value.getText().toString())).show();
                 });
-            } catch (Exception e) { failure("Could not open this PDF."); }
+            } catch (Exception e) { failure(getString(R.string.cannot_open)); }
         });
     }
-    private Bitmap render(PDDocument pdf, int index) throws IOException {
-        var box = pdf.getPage(index).getCropBox();
-        float scale = Math.min(2.5f, 1900f / Math.max(box.getWidth(), box.getHeight()));
-        return new PDFRenderer(pdf).renderImage(index, scale);
+    private RenderedPage render(Uri uri, String key, int index, Map<String, String> values) throws IOException {
+        if (values.isEmpty()) {
+            try {
+                return renderOriginal(uri, key, index);
+            } catch (IOException | SecurityException | IllegalArgumentException ignored) {
+                // The secondary parser can handle some documents the platform cannot open.
+            }
+        }
+        try (PDDocument pdf = load(uri, key)) {
+            int count = pdf.getNumberOfPages();
+            if (count < 1) throw new IOException("PDF has no pages.");
+            applyFields(pdf, values);
+            if (!values.isEmpty() || !key.isEmpty()) {
+                File preview = File.createTempFile("paperline-preview-", ".pdf", getCacheDir());
+                try {
+                    pdf.setAllSecurityToBeRemoved(true);
+                    pdf.save(preview);
+                    try (ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(preview, ParcelFileDescriptor.MODE_READ_ONLY)) {
+                        return renderPlatform(descriptor, "", index);
+                    }
+                } catch (IOException | SecurityException | IllegalArgumentException ignored) {
+                    // PDFBox can still render the edited document in memory.
+                } finally {
+                    preview.delete();
+                }
+            }
+            var box = pdf.getPage(index).getCropBox();
+            float scale = renderScale(box.getWidth(), box.getHeight());
+            return new RenderedPage(count, new PDFRenderer(pdf).renderImage(index, scale));
+        }
+    }
+
+    private RenderedPage renderOriginal(Uri uri, String key, int index) throws IOException {
+        try (ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(uri, "r")) {
+            if (descriptor == null) throw new IOException("File is unavailable.");
+            return renderPlatform(descriptor, key, index);
+        } catch (IllegalArgumentException notSeekable) {
+            File local = File.createTempFile("paperline-source-", ".pdf", getCacheDir());
+            try {
+                try (InputStream in = input(uri); OutputStream out = new FileOutputStream(local)) {
+                    copy(in, out);
+                }
+                try (ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(local, ParcelFileDescriptor.MODE_READ_ONLY)) {
+                    return renderPlatform(descriptor, key, index);
+                }
+            } finally {
+                local.delete();
+            }
+        }
+    }
+
+    private RenderedPage renderPlatform(ParcelFileDescriptor descriptor, String key, int index) throws IOException {
+        PdfRenderer engine = Build.VERSION.SDK_INT >= 35
+                ? new PdfRenderer(descriptor, new LoadParams.Builder().setPassword(key).build())
+                : new PdfRenderer(descriptor);
+        try (PdfRenderer renderer = engine) {
+            int count = renderer.getPageCount();
+            if (count < 1) throw new IOException("PDF has no pages.");
+            try (PdfRenderer.Page pdfPage = renderer.openPage(index)) {
+                float scale = renderScale(pdfPage.getWidth(), pdfPage.getHeight());
+                Bitmap image = Bitmap.createBitmap(Math.max(1, Math.round(pdfPage.getWidth() * scale)),
+                        Math.max(1, Math.round(pdfPage.getHeight() * scale)), Bitmap.Config.ARGB_8888);
+                image.eraseColor(Color.WHITE);
+                Matrix transform = new Matrix();
+                transform.setScale(scale, scale);
+                if (Build.VERSION.SDK_INT >= 35) {
+                    RenderParams params = new RenderParams.Builder(PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            .setRenderFlags(RenderParams.FLAG_RENDER_HIGHLIGHT_ANNOTATIONS
+                                    | RenderParams.FLAG_RENDER_TEXT_ANNOTATIONS)
+                            .build();
+                    pdfPage.render(image, null, transform, params);
+                } else {
+                    pdfPage.render(image, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                }
+                return new RenderedPage(count, image);
+            }
+        }
+    }
+
+    private static float renderScale(float width, float height) {
+        return Math.min(2.5f, 1900f / Math.max(width, height));
     }
     private void viewer() {
         base();
         LinearLayout top = row();
-        top.addView(button("Files", () -> leave(this::showHome)));
+        top.addView(button(getString(R.string.files), () -> leave(this::showHome)));
         TextView filename = label(name, 16, INK);
         filename.setSingleLine();
         filename.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         top.addView(filename, new LinearLayout.LayoutParams(0, -2, 1));
-        top.addView(button("Find", this::search));
-        top.addView(button("More", this::more));
+        top.addView(button(getString(R.string.find), this::search));
+        top.addView(button(getString(R.string.more), this::more));
         pageView = new PageView();
         root.addView(pageView, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout nav = row();
-        nav.addView(button("Previous", () -> go(page - 1)));
+        nav.addView(button(getString(R.string.previous), () -> go(page - 1)));
         pageLabel = label("", 15, MUTED);
         pageLabel.setGravity(Gravity.CENTER);
+        pageLabel.setContentDescription(getString(R.string.go_to_page));
         pageLabel.setOnClickListener(v -> jump());
         nav.addView(pageLabel, new LinearLayout.LayoutParams(0, dp(42), 1));
-        nav.addView(button("Next", () -> go(page + 1)));
+        undoButton = historyButton("↶", R.string.undo, () -> moveEdit(undo, redo, false));
+        redoButton = historyButton("↷", R.string.redo, () -> moveEdit(redo, undo, true));
+        nav.addView(undoButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        nav.addView(redoButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        nav.addView(button(getString(R.string.next), () -> go(page + 1)));
         hint = label("", 13, MUTED);
         hint.setGravity(Gravity.CENTER);
         root.addView(hint, new LinearLayout.LayoutParams(-1, dp(24)));
         LinearLayout tools = row();
-        String[] names = {"Read", "Ink", "Highlight", "Text", "Sign"};
+        String[] names = {getString(R.string.read), getString(R.string.ink), getString(R.string.highlight), getString(R.string.text), getString(R.string.sign)};
         for (int i = 0; i < names.length; i++) {
             int selected = i;
             Button tool = button(names[i], () -> {
@@ -316,19 +501,129 @@ public final class MainActivity extends Activity {
         update();
     }
     private void update() {
+        undoButton.setEnabled(!undo.isEmpty());
+        redoButton.setEnabled(!redo.isEmpty());
+        undoButton.setAlpha(undo.isEmpty() ? 0.4f : 1f);
+        redoButton.setAlpha(redo.isEmpty() ? 0.4f : 1f);
         pageLabel.setText((page + 1) + " / " + pageCount);
-        String[] instructions = {"Pinch to zoom · Tap page number to jump", "Draw on the page",
-                "Drag across the text to highlight", "Tap the page to place text", "Draw your signature on the page"};
-        hint.setText(bitmap == null ? "Rendering page…" : instructions[mode]);
+        String[] instructions = {getString(R.string.read_hint), getString(R.string.ink_hint),
+                getString(R.string.highlight_hint), getString(R.string.text_hint), getString(R.string.sign_hint)};
+        hint.setText(bitmap == null ? getString(R.string.rendering) : instructions[mode]);
         pageView.invalidate();
     }
+
+    private Button historyButton(String arrow, int description, Runnable action) {
+        Button control = button(arrow, action);
+        control.setTextSize(24);
+        control.setContentDescription(getString(description));
+        control.setTooltipText(getString(description));
+        return control;
+    }
+
+    private void recordEdit(Edit edit) {
+        edit.apply.run();
+        undo.push(edit);
+        redo.clear();
+        editChanged(edit);
+    }
+
+    private void moveEdit(Deque<Edit> from, Deque<Edit> to, boolean reapply) {
+        if (busy || from.isEmpty()) return;
+        Edit edit = from.pop();
+        if (reapply) edit.apply.run();
+        else edit.revert.run();
+        to.push(edit);
+        editChanged(edit);
+    }
+
+    private void editChanged(Edit edit) {
+        lastExport = null;
+        if (edit.refreshPage) refresh();
+        else update();
+    }
+
+    private void addMark(PdfEdits.Mark mark) {
+        recordEdit(new Edit(() -> marks.add(mark), () -> marks.remove(mark), false));
+    }
+
+    private static List<Integer> originalOrder(int count) {
+        List<Integer> order = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) order.add(i);
+        return order;
+    }
+
+    private static boolean isOriginalOrder(List<Integer> order) {
+        for (int i = 0; i < order.size(); i++) if (order.get(i) != i) return false;
+        return true;
+    }
+
+    private int sourcePage() { return pageOrder.get(page); }
+
+    private boolean hasEdits() {
+        return !marks.isEmpty() || !fields.isEmpty() || !isOriginalOrder(pageOrder);
+    }
+
+    private void reorderPages() {
+        if (pageCount < 2) {
+            message(getString(R.string.reorder_needs_pages));
+            return;
+        }
+        List<Integer> previous = pageOrder;
+        showOrder(R.string.reorder_pages, previous, index -> getString(R.string.page_number, index + 1), arranged -> {
+            if (arranged.equals(previous)) return;
+            recordEdit(new Edit(() -> setPageOrder(arranged), () -> setPageOrder(previous), false));
+        });
+    }
+
+    private void setPageOrder(List<Integer> order) {
+        int current = sourcePage();
+        pageOrder = order;
+        page = order.indexOf(current);
+    }
+
+    private void showOrder(int title, List<Integer> original, IntFunction<String> itemLabel,
+                           Consumer<List<Integer>> apply) {
+        List<Integer> order = new ArrayList<>(original);
+        List<String> labels = new ArrayList<>(order.size());
+        for (int item : order) labels.add(itemLabel.apply(item));
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        ListView list = new ListView(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_single_choice, labels);
+        list.setAdapter(adapter);
+        list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+        list.setItemChecked(0, true);
+        int maxHeight = getResources().getDisplayMetrics().heightPixels / 2;
+        content.addView(list, new LinearLayout.LayoutParams(-1, Math.min(maxHeight, dp(48) * order.size())));
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER);
+        controls.addView(button(getString(R.string.move_up), () -> moveOrderItem(order, labels, adapter, list, -1)));
+        controls.addView(button(getString(R.string.move_down), () -> moveOrderItem(order, labels, adapter, list, 1)));
+        content.addView(controls);
+        new AlertDialog.Builder(this).setTitle(title).setView(content).setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.apply, (dialog, button) -> apply.accept(order)).show();
+    }
+
+    private void moveOrderItem(List<Integer> order, List<String> labels, ArrayAdapter<String> adapter,
+                               ListView list, int offset) {
+        int from = list.getCheckedItemPosition();
+        int to = from + offset;
+        if (from < 0 || to < 0 || to >= order.size()) return;
+        Collections.swap(order, from, to);
+        Collections.swap(labels, from, to);
+        adapter.notifyDataSetChanged();
+        list.setItemChecked(to, true);
+        list.smoothScrollToPosition(to);
+    }
+
     private void go(int index) {
         if (busy || index < 0 || index >= pageCount || index == page) return;
         page = index;
         refresh();
     }
     private void refresh() {
-        int version = ++renderVersion, ticket = generation, index = page;
+        int version = ++renderVersion, ticket = generation, index = sourcePage();
         Uri file = source;
         String key = password;
         Map<String, String> values = new LinkedHashMap<>(fields);
@@ -336,9 +631,8 @@ public final class MainActivity extends Activity {
         pageView.reset();
         update();
         worker.execute(() -> {
-            try (PDDocument pdf = load(file, key)) {
-                applyFields(pdf, values);
-                Bitmap rendered = render(pdf, index);
+            try {
+                Bitmap rendered = render(file, key, index, values).bitmap;
                 runOnUiThread(() -> {
                     if (ticket != generation || version != renderVersion) return;
                     bitmap = rendered;
@@ -346,7 +640,7 @@ public final class MainActivity extends Activity {
                 });
             } catch (Exception ex) {
                 runOnUiThread(() -> {
-                    if (ticket == generation && version == renderVersion) message("Could not render this page.");
+                    if (ticket == generation && version == renderVersion) message(getString(R.string.cannot_render));
                 });
             }
         });
@@ -354,75 +648,80 @@ public final class MainActivity extends Activity {
     private void jump() {
         EditText number = new EditText(this);
         number.setInputType(2);
-        new AlertDialog.Builder(this).setTitle("Go to page").setView(number).setNegativeButton("Cancel", null)
-                .setPositiveButton("Go", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.go_to_page)).setView(number).setNegativeButton(getString(R.string.cancel), null)
+                .setPositiveButton(getString(R.string.go), (d, w) -> {
                     try {
                         int index = Integer.parseInt(number.getText().toString());
-                        if (index < 1 || index > pageCount) message("Enter a page from 1 to " + pageCount + ".");
+                        if (index < 1 || index > pageCount) message(getString(R.string.page_range, pageCount));
                         else go(index - 1);
-                    } catch (NumberFormatException e) { message("Enter a valid page number."); }
+                    } catch (NumberFormatException e) { message(getString(R.string.invalid_page)); }
                 }).show();
     }
     private void more() {
         if (busy) return;
-        String[] actions = {"Save a copy", "Share PDF", "Undo last mark", "Fill form fields",
-                "Rotate current page in a copy", "Extract current page", "Contact Sheng Qi"};
-        new AlertDialog.Builder(this).setTitle("PDF tools").setItems(actions, (d, i) -> {
+        String[] actions = {getString(R.string.save_copy), getString(R.string.share_pdf), getString(R.string.fill_fields),
+                getString(R.string.reorder_pages), getString(R.string.rotate_page), getString(R.string.extract_page),
+                getString(R.string.advanced_editor), getString(R.string.contact_sheng)};
+        new AlertDialog.Builder(this).setTitle(getString(R.string.pdf_tools)).setItems(actions, (d, i) -> {
             switch (i) {
                 case 0: copies = 0; save(); break;
                 case 1: share(); break;
-                case 2:
-                    if (!marks.isEmpty()) marks.remove(marks.size() - 1);
-                    pageView.invalidate();
-                    break;
-                case 3: form(); break;
+                case 2: form(); break;
+                case 3: reorderPages(); break;
                 case 4: copies = 1; destination("Rotated.pdf", SAVE); break;
                 case 5: copies = 2; destination("Extracted page.pdf", SAVE); break;
-                case 6: contact(); break;
+                case 6: openStudio(true); break;
+                case 7: contact(); break;
             }
         }).show();
     }
     private void share() {
-        if (lastExport == null && (!marks.isEmpty() || !fields.isEmpty())) {
-            message("Save a copy before sharing your changes.");
+        if (lastExport == null && hasEdits()) {
+            message(getString(R.string.save_before_share));
             return;
         }
         Uri uri = lastExport == null ? source : lastExport;
         Intent send = new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         send.setClipData(ClipData.newRawUri("PDF", uri));
-        startActivity(Intent.createChooser(send, "Share PDF"));
+        startActivity(Intent.createChooser(send, getString(R.string.share_pdf)));
     }
     private void search() {
         if (busy) return;
         EditText box = new EditText(this);
         box.setSingleLine();
-        new AlertDialog.Builder(this).setTitle("Find in PDF").setView(box)
-                .setNegativeButton("Cancel", null).setPositiveButton("Find", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.find_in_pdf)).setView(box)
+                .setNegativeButton(getString(R.string.cancel), null).setPositiveButton(getString(R.string.find), (d, w) -> {
                     String query = box.getText().toString().trim().toLowerCase(Locale.ROOT);
                     if (query.isEmpty()) return;
                     Uri file = source;
                     String key = password;
                     busy = true;
-                    message("Searching…");
+                    message(getString(R.string.searching));
                     worker.execute(() -> {
                         try (PDDocument pdf = load(file, key)) {
                             PDFTextStripper stripper = new PDFTextStripper();
-                            ArrayList<Integer> matches = new ArrayList<>();
+                            Set<Integer> matches = new HashSet<>();
                             for (int i = 1; i <= pdf.getNumberOfPages(); i++) {
                                 stripper.setStartPage(i);
                                 stripper.setEndPage(i);
-                                if (stripper.getText(pdf).toLowerCase(Locale.ROOT).contains(query)) matches.add(i);
+                                if (stripper.getText(pdf).toLowerCase(Locale.ROOT).contains(query)) matches.add(i - 1);
                             }
                             runOnUiThread(() -> {
                                 busy = false;
-                                if (matches.isEmpty()) { message("No matching text found."); return; }
-                                String[] labels = new String[matches.size()];
-                                for (int i = 0; i < labels.length; i++) labels[i] = "Page " + matches.get(i);
-                                new AlertDialog.Builder(this).setTitle("Matching pages")
-                                        .setItems(labels, (dialog, i) -> go(matches.get(i) - 1)).show();
+                                if (matches.isEmpty()) { message(getString(R.string.no_matches)); return; }
+                                List<Integer> matchPositions = new ArrayList<>();
+                                List<String> labels = new ArrayList<>();
+                                for (int i = 0; i < pageOrder.size(); i++) {
+                                    if (matches.contains(pageOrder.get(i))) {
+                                        matchPositions.add(i);
+                                        labels.add(getString(R.string.page_number, i + 1));
+                                    }
+                                }
+                                new AlertDialog.Builder(this).setTitle(getString(R.string.matching_pages))
+                                        .setItems(labels.toArray(new String[0]), (dialog, i) -> go(matchPositions.get(i))).show();
                             });
-                        } catch (Exception e) { failure("Could not search this PDF."); }
+                        } catch (Exception e) { failure(getString(R.string.cannot_search)); }
                     });
                 }).show();
     }
@@ -441,21 +740,25 @@ public final class MainActivity extends Activity {
                 }
                 runOnUiThread(() -> {
                     busy = false;
-                    if (available.isEmpty()) { message("No editable text fields found."); return; }
+                    if (available.isEmpty()) { message(getString(R.string.no_fields)); return; }
                     String[] names = available.keySet().toArray(new String[0]);
-                    new AlertDialog.Builder(this).setTitle("Fill a text field").setItems(names, (d, i) -> {
+                    new AlertDialog.Builder(this).setTitle(getString(R.string.fill_text_field)).setItems(names, (d, i) -> {
                         String field = names[i];
                         EditText value = new EditText(this);
                         value.setText(fields.getOrDefault(field, available.get(field)));
-                        new AlertDialog.Builder(this).setTitle(field).setView(value).setNegativeButton("Cancel", null)
-                                .setPositiveButton("Apply", (dialog, index) -> {
-                                    fields.put(field, value.getText().toString());
-                                    lastExport = null;
-                                    refresh();
+                        new AlertDialog.Builder(this).setTitle(field).setView(value).setNegativeButton(getString(R.string.cancel), null)
+                                .setPositiveButton(getString(R.string.apply), (dialog, index) -> {
+                                    String before = fields.get(field);
+                                    String after = value.getText().toString();
+                                    if (after.equals(fields.getOrDefault(field, available.get(field)))) return;
+                                    recordEdit(new Edit(() -> fields.put(field, after), () -> {
+                                        if (before == null) fields.remove(field);
+                                        else fields.put(field, before);
+                                    }, true));
                                 }).show();
                     }).show();
                 });
-            } catch (Exception e) { failure("Could not read form fields."); }
+            } catch (Exception e) { failure(getString(R.string.cannot_read_fields)); }
         });
     }
     private void applyFields(PDDocument pdf, Map<String, String> values) throws IOException {
@@ -465,10 +768,10 @@ public final class MainActivity extends Activity {
     }
     private void export(Uri destination) {
         if (!password.isEmpty()) {
-            new AlertDialog.Builder(this).setTitle("Save an unencrypted copy?")
-                    .setMessage("The exported PDF will open without the original password.")
-                    .setNegativeButton("Cancel", (d, w) -> copies = 0)
-                    .setPositiveButton("Save copy", (d, w) -> writeCopy(destination)).show();
+            new AlertDialog.Builder(this).setTitle(getString(R.string.save_unencrypted))
+                    .setMessage(getString(R.string.password_removed))
+                    .setNegativeButton(getString(R.string.cancel), (d, w) -> copies = 0)
+                    .setPositiveButton(getString(R.string.save_copy_short), (d, w) -> writeCopy(destination)).show();
             return;
         }
         writeCopy(destination);
@@ -476,16 +779,19 @@ public final class MainActivity extends Activity {
     private void writeCopy(Uri destination) {
         Uri file = source;
         String key = password;
-        int operation = copies, index = page;
+        int operation = copies, index = sourcePage();
+        List<Integer> order = pageOrder;
+        boolean reordered = !isOriginalOrder(order);
         copies = 0;
         List<PdfEdits.Mark> edits = new ArrayList<>(marks);
         Map<String, String> values = new LinkedHashMap<>(fields);
         busy = true;
         worker.execute(() -> {
             try (PDDocument pdf = load(file, key)) {
-                if ((!edits.isEmpty() || !values.isEmpty() || operation != 0)
-                        && !pdf.getCurrentAccessPermission().canModify()) {
-                    failure("This PDF restricts modifications.");
+                if (((!edits.isEmpty() || !values.isEmpty() || operation != 0)
+                        && !pdf.getCurrentAccessPermission().canModify())
+                        || (reordered && operation != 2 && !pdf.getCurrentAccessPermission().canAssembleDocument())) {
+                    failure(getString(R.string.modifications_restricted));
                     return;
                 }
                 applyFields(pdf, values);
@@ -496,14 +802,15 @@ public final class MainActivity extends Activity {
                 } else if (operation == 2) {
                     for (int i = pdf.getNumberOfPages() - 1; i >= 0; i--) if (i != index) pdf.removePage(i);
                 }
+                if (reordered && operation != 2) PdfEdits.reorderPages(pdf, order);
                 pdf.setAllSecurityToBeRemoved(true);
                 writePdf(pdf, destination);
                 runOnUiThread(() -> {
                     busy = false;
                     if (operation == 0) lastExport = destination;
-                    message("PDF copy saved.");
+                    message(getString(R.string.copy_saved));
                 });
-            } catch (Exception e) { failure("Could not save the PDF copy."); }
+            } catch (Exception e) { failure(getString(R.string.cannot_save)); }
         });
     }
     private void writePdf(PDDocument pdf, Uri uri) throws IOException {
@@ -513,11 +820,14 @@ public final class MainActivity extends Activity {
             try (InputStream in = new FileInputStream(staged);
                     OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                 if (out == null) throw new IOException("Cannot write the selected file.");
-                byte[] buffer = new byte[64 * 1024];
-                int length;
-                while ((length = in.read(buffer)) != -1) out.write(buffer, 0, length);
+                copy(in, out);
             }
         } finally { staged.delete(); }
+    }
+    static void copy(InputStream in, OutputStream out) throws IOException {
+        byte[] buffer = new byte[64 * 1024];
+        int length;
+        while ((length = in.read(buffer)) != -1) out.write(buffer, 0, length);
     }
     private void createPdf(Uri output, List<Uri> inputs, int type) {
         busy = true;
@@ -539,7 +849,7 @@ public final class MainActivity extends Activity {
                     busy = false;
                     open(output, "");
                 });
-            } catch (Exception e) { failure("Could not create the PDF. Check that the selected files can be opened."); }
+            } catch (Exception e) { failure(getString(R.string.cannot_create)); }
         });
     }
     private void appendImage(PDDocument pdf, Uri uri) throws IOException {
@@ -572,12 +882,12 @@ public final class MainActivity extends Activity {
         private final RectF sheet = new RectF();
         private final ScaleGestureDetector scaler;
         private PdfEdits.Mark stroke;
-        private float zoom = 1, panX, panY, lastX, lastY;
+        private float zoom = 1, panX, panY, downX, downY, lastX, lastY;
         private boolean pinched;
 
         PageView() {
             super(MainActivity.this);
-            setContentDescription("PDF page");
+            setContentDescription(getString(R.string.pdf_page));
             setBackgroundColor(0xffdbe6dd);
             scaler = new ScaleGestureDetector(MainActivity.this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 @Override public boolean onScale(ScaleGestureDetector d) {
@@ -614,7 +924,8 @@ public final class MainActivity extends Activity {
             canvas.drawBitmap(bitmap, null, sheet, brush);
             canvas.save();
             canvas.clipRect(sheet);
-            for (PdfEdits.Mark mark : marks) if (mark.page == page) drawMark(canvas, mark);
+            int current = sourcePage();
+            for (PdfEdits.Mark mark : marks) if (mark.page == current) drawMark(canvas, mark);
             if (stroke != null) drawMark(canvas, stroke);
             canvas.restore();
         }
@@ -652,12 +963,12 @@ public final class MainActivity extends Activity {
             float x = event.getX(), y = event.getY();
             scaler.onTouchEvent(event);
             if (action == MotionEvent.ACTION_DOWN) {
-                lastX = x;
-                lastY = y;
+                downX = lastX = x;
+                downY = lastY = y;
                 pinched = false;
                 if (sheet.contains(x, y) && (mode == 1 || mode == 2 || mode == 4)) {
                     int color = mode == 1 ? PdfEdits.INK : mode == 2 ? PdfEdits.HIGHLIGHT : PdfEdits.SIGN;
-                    stroke = new PdfEdits.Mark(page, color, null, point(x, y));
+                    stroke = new PdfEdits.Mark(sourcePage(), color, null, point(x, y));
                 }
             } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
                 pinched = true;
@@ -674,9 +985,17 @@ public final class MainActivity extends Activity {
             } else if (action == MotionEvent.ACTION_UP) {
                 if (stroke != null) {
                     stroke.points.add(point(x, y));
-                    marks.add(stroke);
-                    lastExport = null;
-                } else if (!pinched && mode == 3 && sheet.contains(x, y)) addText(point(x, y));
+                    PdfEdits.Mark completed = stroke;
+                    stroke = null;
+                    addMark(completed);
+                } else if (!pinched && mode == 3 && sheet.contains(x, y)) {
+                    addText(point(x, y));
+                } else if (!pinched && mode == 0 && zoom == 1) {
+                    float horizontal = x - downX, vertical = y - downY;
+                    if (Math.abs(horizontal) >= dp(48) && Math.abs(horizontal) > 1.5f * Math.abs(vertical)) {
+                        go(page + (horizontal < 0 ? 1 : -1));
+                    }
+                }
                 stroke = null;
                 performClick();
             } else if (action == MotionEvent.ACTION_CANCEL) stroke = null;
@@ -688,16 +1007,11 @@ public final class MainActivity extends Activity {
     private void addText(PointF at) {
         EditText value = new EditText(this);
         value.setSingleLine();
-        new AlertDialog.Builder(this).setTitle("Add text").setView(value).setNegativeButton("Cancel", null)
-                .setPositiveButton("Add", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle(getString(R.string.add_text)).setView(value).setNegativeButton(getString(R.string.cancel), null)
+                .setPositiveButton(getString(R.string.add), (d, w) -> {
                     String text = value.getText().toString().trim();
                     if (text.isEmpty()) return;
-                    try {
-                        com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA.encode(text);
-                        marks.add(new PdfEdits.Mark(page, PdfEdits.TEXT, text, at));
-                        lastExport = null;
-                        pageView.invalidate();
-                    } catch (Exception e) { message("Some characters are unsupported by the annotation font."); }
+                    addMark(new PdfEdits.Mark(sourcePage(), PdfEdits.TEXT, text, at));
                 }).show();
     }
 }
