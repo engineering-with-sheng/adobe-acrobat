@@ -79,5 +79,5 @@
     <string name="advanced_editor">Advanced editor</string>
     <string name="save_before_advanced">Save a copy to open your changes in the advanced editor.</string>
     <string name="grayscale_copy">Save grayscale copy</string>
-    <string name="grayscale_details">Each page will become an image. The copy’s text and form fields will no longer be editable or searchable.</string>
+    <string name="grayscale_details">The grayscale copy preserves searchable text and editable form fields.</string>
 </resources>

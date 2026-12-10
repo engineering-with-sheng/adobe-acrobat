@@ -11,7 +11,7 @@ Paperline works on Android 8.0 and later. It has no account, payment, app activa
 - Reorder pages in a PDF or arrange the input files before combining them.
 - Save marks into a separate PDF copy. Drawn signatures are visual signatures.
 - Combine PDFs, convert images to PDF, rotate a page in a copy, or extract the current page.
-- Export a grayscale copy from the viewer or editor’s Tools menu. Each exported page is a grayscale image, so the copy has no searchable or editable text or form fields.
+- Export a grayscale copy from the viewer or editor’s Tools menu. Exporting a complete PDF keeps existing searchable text and editable AcroForm fields. Common text, vector, image, and form appearance colors are converted in place. Specialized color spaces, gradients, and some image encodings may retain color. For documents with forms, export the complete source PDF without duplicate pages.
 
 Open **Advanced editor** on Android to access the shared desktop editor. It supports thumbnail-based page organization, insert, delete, copy, cut and paste, page previews, ink, text and image overlays, highlighting, cover-up boxes, drawn signatures, experimental replacement of some existing PDF text, and configurable image-to-PDF conversion. A cover-up box visually obscures content. Use a dedicated redaction tool for permanent removal of sensitive content.
 

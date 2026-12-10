@@ -10,6 +10,7 @@ const sources = [
   ['editor/editor.css', 'editor.css'],
   ['editor/platform.css', 'platform.css'],
   ['editor/platform.js', 'platform.js'],
+  ['editor/grayscale.js', 'grayscale.js'],
   ['node_modules/pdf-lib/dist/pdf-lib.min.js', 'vendor/pdf-lib.min.js'],
   ['node_modules/pdf-lib/LICENSE.md', 'vendor/pdf-lib-license.md'],
   ['node_modules/pako/dist/pako.min.js', 'vendor/pako.min.js'],

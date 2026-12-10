@@ -1,3 +1,4 @@
+import { grayscalePdf } from './grayscale.js';
 import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, openPdf } from './platform.js';
   (() => {
     "use strict";
@@ -435,7 +436,9 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
   "image_created": "Created image PDF",
   "tools": "Tools",
   "grayscale_export": "Export grayscale copy",
-  "grayscale_confirm": "Create a grayscale copy? Each page will become an image. The copy’s text and form fields will no longer be editable or searchable.",
+  "grayscale_partial": "Some specialized colors may remain.",
+  "grayscale_form_layout": "To keep its form fields editable, export this source PDF with all its pages and no duplicates.",
+  "grayscale_confirm": "Create a grayscale copy with searchable text and editable form fields?",
   "command_palette": "Command palette",
   "find_tool": "Find a tool",
   "no_tools": "No matching tools.",
@@ -465,7 +468,9 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
   "image_created": "PDF d’images créé",
   "tools": "Outils",
   "grayscale_export": "Exporter une copie en niveaux de gris",
-  "grayscale_confirm": "Créer une copie en niveaux de gris ? Chaque page sera convertie en image. Le texte et les champs de la copie ne seront plus modifiables ni consultables par recherche.",
+  "grayscale_partial": "Certaines couleurs spécialisées peuvent subsister.",
+  "grayscale_form_layout": "Pour conserver les champs modifiables, exportez ce PDF source avec toutes ses pages et sans doublons.",
+  "grayscale_confirm": "Créer une copie en niveaux de gris avec du texte recherchable et des champs modifiables ?",
   "command_palette": "Palette de commandes",
   "find_tool": "Rechercher un outil",
   "no_tools": "Aucun outil correspondant.",
@@ -495,7 +500,9 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
   "image_created": "已创建图片 PDF",
   "tools": "工具",
   "grayscale_export": "导出灰度副本",
-  "grayscale_confirm": "创建灰度副本？每页都将转换为图片，副本中的文字和表单字段将无法编辑或搜索。",
+  "grayscale_partial": "某些特殊颜色可能会保留。",
+  "grayscale_form_layout": "如需保留表单编辑功能，请导出包含所有页面且无重复页的原 PDF。",
+  "grayscale_confirm": "创建保留文字搜索和表单编辑功能的灰度副本？",
   "command_palette": "命令面板",
   "find_tool": "查找工具",
   "no_tools": "未找到匹配的工具。",
@@ -2065,9 +2072,21 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
     // -------------------------------------------------------------------------
     // Export (original quality)
     // -------------------------------------------------------------------------
-    async function buildEditedPdfBytes(){
-      const { PDFDocument, rgb, StandardFonts } = window.PDFLib;
-      const outDoc = await PDFDocument.create();
+    async function buildEditedPdfBytes(preserveStructure = false){
+      const { PDFDocument, PDFName, PDFArray, PDFDict, rgb, StandardFonts } = window.PDFLib;
+      const source = sources.get(pages[0]?.srcId);
+      const fullSource = preserveStructure && source && pages.length === source.pageCount
+        && pages.every(page => page.srcId === source.id)
+        && new Set(pages.map(page => page.srcPageIndex)).size === source.pageCount;
+      if (preserveStructure && !fullSource) {
+        for (const id of new Set(pages.map(page => page.srcId))) {
+          const form = sources.get(id)?.pdfLib.catalog.lookupMaybe(PDFName.of("AcroForm"), PDFDict);
+          if (form?.lookupMaybe(PDFName.of("Fields"), PDFArray)?.size() || form?.has(PDFName.of("XFA"))) {
+            throw new Error(t("grayscale_form_layout"));
+          }
+        }
+      }
+      const outDoc = fullSource ? await PDFDocument.load(source.bytes, {updateMetadata:false}) : await PDFDocument.create();
 
       // Standard font for overlays (annotations)
       const font = await outDoc.embedFont(StandardFonts.Helvetica);
@@ -2745,6 +2764,27 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
         }
       }
 
+      if (fullSource) {
+        const originals = outDoc.getPages();
+        const ordered = pages.map(page => originals[page.srcPageIndex]);
+        if (ordered.some((page, index) => page !== originals[index])) {
+          const rootRef = outDoc.catalog.get(PDFName.of("Pages"));
+          const root = outDoc.catalog.Pages();
+          for (const page of ordered) {
+            for (const key of ["Resources", "MediaBox", "CropBox", "Rotate"]) {
+              const entry = PDFName.of(key);
+              const inherited = page.node.getInheritableAttribute(entry);
+              if (inherited) page.node.set(entry, inherited);
+            }
+          }
+          for (const page of ordered) page.node.setParent(rootRef);
+          root.set(PDFName.of("Kids"), outDoc.context.obj(ordered.map(page => page.ref)));
+          root.set(PDFName.of("Count"), outDoc.context.obj(ordered.length));
+        }
+        for (let index = 0; index < ordered.length; index++) await applyEdits(ordered[index], pages[index]);
+        return outDoc.save({useObjectStreams:true, updateFieldAppearances:false});
+      }
+
       for(let i=0; i<pages.length; ){
         const srcId = pages[i].srcId;
         const src = sources.get(srcId);
@@ -2806,45 +2846,15 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
       const previous = lblExport.textContent;
       btnExport.disabled = true;
       lblExport.textContent = t("exporting");
-      let source;
       try {
-        source = await openPdf(await buildEditedPdfBytes());
-        const pdf = await window.PDFLib.PDFDocument.create();
-        for (let number = 1; number <= source.numPages; number++) {
-          const page = await source.getPage(number);
-          const base = page.getViewport({scale: 1});
-          const viewport = page.getViewport({scale: Math.min(2, 2400 / Math.max(base.width, base.height))});
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.ceil(viewport.width));
-          canvas.height = Math.max(1, Math.ceil(viewport.height));
-          const context = canvas.getContext("2d", {alpha: false, willReadFrequently: true});
-          await page.render({canvasContext: context, viewport, background: "#ffffff"}).promise;
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          const grayscale = new Uint8Array(canvas.width * canvas.height);
-          for (let index = 0; index < grayscale.length; index++) {
-            const channel = index * 4;
-            grayscale[index] = (2126 * pixels[channel] + 7152 * pixels[channel + 1]
-                + 722 * pixels[channel + 2] + 5000) / 10000;
-          }
-          const image = pdf.context.flateStream(grayscale, {
-            Type: "XObject", Subtype: "Image", ColorSpace: "DeviceGray", BitsPerComponent: 8,
-            Width: canvas.width, Height: canvas.height,
-          });
-          const output = pdf.addPage([base.width, base.height]);
-          const key = output.node.newXObject("Grayscale", pdf.context.register(image));
-          output.pushOperators(window.PDFLib.pushGraphicsState(),
-            window.PDFLib.concatTransformationMatrix(base.width, 0, 0, base.height, 0, 0),
-            window.PDFLib.drawObject(key), window.PDFLib.popGraphicsState());
-          canvas.width = canvas.height = 0;
-          page.cleanup();
-        }
+        const pdf = await window.PDFLib.PDFDocument.load(await buildEditedPdfBytes(true), {updateMetadata:false});
+        const partial = await grayscalePdf(pdf);
         const name = `grayscale_${new Date().toISOString().slice(0, 10)}.pdf`;
-        await downloadPdf(await pdf.save(), name);
-        if (!isAndroid) showToast(t("toast_exported"), name, "ok");
+        await downloadPdf(await pdf.save({updateFieldAppearances:false}), name);
+        if (partial || !isAndroid) showToast(t("toast_exported"), partial ? t("grayscale_partial") : name, partial ? "info" : "ok");
       } catch (error) {
         showToast(t("toast_export_failed"), error.message, "danger");
       } finally {
-        if (source) await source.loadingTask.destroy().catch(() => {});
         grayscaleBusy = false;
         $("#app").inert = false;
         lblExport.textContent = previous;
