@@ -31,7 +31,7 @@
       "COPYING"
     ],
     "win": { "target": "zip", "icon": "desktop/icon.png" },
-    "mac": { "target": "zip", "icon": "desktop/icon.png", "identity": "-", "category": "public.app-category.productivity" },
+    "mac": { "target": "zip", "icon": "desktop/icon.png", "identity": "-", "hardenedRuntime": false, "category": "public.app-category.productivity" },
     "linux": { "target": "tar.gz", "icon": "desktop/icon.png", "category": "Office" }
   }
 }

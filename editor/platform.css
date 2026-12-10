@@ -32,6 +32,10 @@ body { background:var(--bg); }
   .toolbar #lblUndo,.toolbar #lblRedo { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
   .panel-header { gap:8px; flex-wrap:wrap; }
   .dropzone { flex-wrap:wrap; }
+  [data-platform=android] #editorBody { display:flex; flex-direction:column; }
+  [data-platform=android] #pagesGrid { order:1; }
+  [data-platform=android] #dropzone { order:2; margin-top:8px; }
+  [data-platform=android] .drop-right { gap:8px; }
   .editor-topbar { gap:6px; flex-wrap:wrap; }
   .editor-head .sub { display:none; }
   .editor-main { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,35%); overflow:hidden; }

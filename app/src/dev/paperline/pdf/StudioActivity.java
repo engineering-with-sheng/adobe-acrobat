@@ -16,6 +16,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.*;
@@ -50,7 +51,9 @@ public final class StudioActivity extends Activity {
         documentName = initialDocument == null ? null : displayName(initialDocument);
         editor = new WebView(this);
         editor.setBackgroundColor(0xff12231e);
-        editor.setOnApplyWindowInsetsListener((view, insets) -> {
+        FrameLayout container = new FrameLayout(this);
+        container.setBackgroundColor(0xff12231e);
+        container.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
@@ -87,7 +90,8 @@ public final class StudioActivity extends Activity {
                 return true;
             }
         });
-        setContentView(editor);
+        container.addView(editor, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(container);
         String language = getResources().getConfiguration().getLocales().get(0).getLanguage();
         editor.loadUrl("https://" + HOST + "/index.html?platform=android&lang=" + Uri.encode(language)
                 + (initialDocument == null ? "" : "&document=1"));

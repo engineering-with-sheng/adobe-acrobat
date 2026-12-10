@@ -34,9 +34,11 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run package:desktop -- ${{ matrix.options }}
+      - run: npm run package:desktop -- ${{ matrix.options }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - if: runner.os == 'macOS'
+        run: find build/desktop -maxdepth 2 -name '*.app' -exec codesign --verify --deep --strict {} +
       - shell: pwsh
         run: |
           $files = @(Get-ChildItem build/desktop -File -Filter "*.${{ matrix.extension }}")

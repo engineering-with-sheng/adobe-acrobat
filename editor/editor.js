@@ -433,6 +433,11 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi": "Image print DPI",
   "image_dpi_hint": "Imported images become PDF pages at this print resolution.",
   "image_created": "Created image PDF",
+  "mobile_import": "Add PDFs or images",
+  "mobile_import_help": "Choose where to insert new pages, then tap Browse.",
+  "mobile_text": "Type text, then tap Done.",
+  "mobile_tools": "Tap to add text. Drag to draw, highlight, or place an image or signature. To move or resize a mark, choose Select.",
+  "mobile_help": "Tap a page to select or deselect it. Use Earlier and Later to move selected pages, or use Copy, Cut, and Paste. Select one page and tap Edit to mark it up. Tap Export PDF to save a copy.",
   "brand_sub": "By Sheng Qi"
 });
 
@@ -450,6 +455,11 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi": "Résolution d’impression",
   "image_dpi_hint": "Les images importées sont converties à cette résolution.",
   "image_created": "PDF d’images créé",
+  "mobile_import": "Ajouter des PDF ou des images",
+  "mobile_import_help": "Choisissez où insérer les pages, puis touchez Parcourir.",
+  "mobile_text": "Saisissez le texte, puis touchez Terminé.",
+  "mobile_tools": "Touchez la page pour ajouter du texte. Glissez pour tracer, surligner ou placer une image ou une signature. Utilisez Sélection pour déplacer ou redimensionner un élément.",
+  "mobile_help": "Touchez une page pour la sélectionner ou la désélectionner. Déplacez les pages avec Avant et Après, ou utilisez Copier, Couper et Coller. Sélectionnez une page et touchez Modifier pour l’annoter. Touchez Exporter le PDF pour enregistrer une copie.",
   "brand_sub": "Par Sheng Qi"
 });
 
@@ -467,6 +477,11 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
   "image_dpi": "图片打印 DPI",
   "image_dpi_hint": "导入的图片将按此分辨率转换为 PDF 页面。",
   "image_created": "已创建图片 PDF",
+  "mobile_import": "添加 PDF 或图片",
+  "mobile_import_help": "选择新页面的插入位置，然后点按浏览。",
+  "mobile_text": "输入文字，然后点按完成。",
+  "mobile_tools": "点按页面添加文字。拖动手指以绘制、高亮或放置图片或签名。要移动或调整标记大小，请使用选择工具。",
+  "mobile_help": "点按页面可选中或取消选中。使用前移、后移调整顺序，或使用复制、剪切和粘贴。选中一页并点按编辑即可添加批注。点按导出 PDF 保存副本。",
   "brand_sub": "作者：Sheng Qi"
 });
 
@@ -573,6 +588,114 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       toast_pasted: ({n}) => `${n} page(s) collée(s)`,
       toast_inverted: ({n}) => `Sélection inversée (${n})`
     });
+
+    Object.assign(I18N.en, {
+  "img_add": "Add images…",
+  "img_sort": "Sort by name",
+  "img_to_editor": "Add to PDF Editor",
+  "img_create": "Create PDF",
+  "img_pick": "Add images",
+  "img_pick_hint": "One PDF page per image. Set the print resolution in the options.",
+  "img_empty": "No images yet.",
+  "img_formats": "Add JPEG, PNG, WebP, GIF, BMP, SVG, or another supported image format.",
+  "img_target": "Target print DPI",
+  "img_resolution": "Resolution mode",
+  "img_limit": "Limit to target DPI",
+  "img_original": "Keep original pixels",
+  "img_size": "Page size",
+  "img_match": "Match each image at selected DPI",
+  "img_letter": "Letter",
+  "img_orientation": "Orientation",
+  "img_auto": "Auto from image",
+  "img_portrait": "Portrait",
+  "img_landscape": "Landscape",
+  "img_placement": "Image placement",
+  "img_fit": "Fit entire image",
+  "img_crop": "Crop to fill page",
+  "img_stretch": "Stretch to page",
+  "img_margin": "Margin, inches",
+  "img_quality": "JPEG quality",
+  "img_max": "Max embedded side, px",
+  "img_bg": "Background",
+  "img_up": "Up",
+  "img_down": "Down",
+  "img_remove": "Remove",
+  "img_creating": "Creating…",
+  "img_adding": "Adding…",
+  "img_meta": "Choose images, set print DPI, and export a PDF."
+});
+
+    Object.assign(I18N.fr, {
+  "img_add": "Ajouter des images…",
+  "img_sort": "Trier par nom",
+  "img_to_editor": "Ajouter à l’éditeur PDF",
+  "img_create": "Créer un PDF",
+  "img_pick": "Ajouter des images",
+  "img_pick_hint": "Une page PDF par image. Réglez la résolution d’impression dans les options.",
+  "img_empty": "Aucune image.",
+  "img_formats": "Ajoutez des fichiers JPEG, PNG, WebP, GIF, BMP, SVG ou un autre format compatible.",
+  "img_target": "Résolution d’impression cible",
+  "img_resolution": "Mode de résolution",
+  "img_limit": "Limiter à la résolution cible",
+  "img_original": "Conserver les pixels d’origine",
+  "img_size": "Taille de page",
+  "img_match": "Adapter à chaque image selon la résolution",
+  "img_letter": "Lettre",
+  "img_orientation": "Orientation",
+  "img_auto": "Selon l’image",
+  "img_portrait": "Portrait",
+  "img_landscape": "Paysage",
+  "img_placement": "Placement de l’image",
+  "img_fit": "Afficher l’image entière",
+  "img_crop": "Recadrer pour remplir la page",
+  "img_stretch": "Étirer à la taille de la page",
+  "img_margin": "Marge, pouces",
+  "img_quality": "Qualité JPEG",
+  "img_max": "Côté maximal intégré, px",
+  "img_bg": "Arrière-plan",
+  "img_up": "Monter",
+  "img_down": "Descendre",
+  "img_remove": "Retirer",
+  "img_creating": "Création…",
+  "img_adding": "Ajout…",
+  "img_meta": "Choisissez des images, réglez la résolution et exportez un PDF."
+});
+
+    Object.assign(I18N.zh, {
+  "img_add": "添加图片…",
+  "img_sort": "按名称排序",
+  "img_to_editor": "添加到 PDF 编辑器",
+  "img_create": "创建 PDF",
+  "img_pick": "添加图片",
+  "img_pick_hint": "每张图片生成一页 PDF。可在选项中设置打印分辨率。",
+  "img_empty": "暂无图片。",
+  "img_formats": "可添加 JPEG、PNG、WebP、GIF、BMP、SVG 或其他受支持的图片。",
+  "img_target": "目标打印 DPI",
+  "img_resolution": "分辨率模式",
+  "img_limit": "限制为目标 DPI",
+  "img_original": "保留原始像素",
+  "img_size": "页面尺寸",
+  "img_match": "按所选 DPI 匹配每张图片",
+  "img_letter": "US Letter",
+  "img_orientation": "方向",
+  "img_auto": "根据图片自动选择",
+  "img_portrait": "纵向",
+  "img_landscape": "横向",
+  "img_placement": "图片放置方式",
+  "img_fit": "完整显示图片",
+  "img_crop": "裁剪以填满页面",
+  "img_stretch": "拉伸至页面大小",
+  "img_margin": "边距（英寸）",
+  "img_quality": "JPEG 质量",
+  "img_max": "嵌入图片的最大边长（像素）",
+  "img_bg": "背景",
+  "img_up": "上移",
+  "img_down": "下移",
+  "img_remove": "移除",
+  "img_creating": "正在创建…",
+  "img_adding": "正在添加…",
+  "img_meta": "选择图片并设置打印 DPI，然后导出 PDF。"
+});
 
     let lang = (() => {
       const saved = initialLocale || localStorage.getItem("pdf_studio_lang");
@@ -845,6 +968,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
 
     function applyLanguageToUi(){
       document.documentElement.lang = lang === "zh" ? "zh-CN" : lang;
+      for (const element of $$("[data-i18n]")) element.textContent = t(element.dataset.i18n);
       for (const [id, key] of Object.entries({
         copyPages:"copy", cutPages:"cut", pastePages:"paste",
         moveEarlier:"earlier", moveLater:"later", contactLink:"contact",
@@ -853,6 +977,16 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       $("#editUndo").setAttribute("aria-label", t("undo"));
       $("#editRedo").setAttribute("aria-label", t("redo"));
       btnLang.setAttribute("aria-label", t("language"));
+      if (isAndroid) {
+        for (const [id, key] of Object.entries({
+          btnUndo:"undo", btnRedo:"redo", btnDelete:"delete", btnEdit:"edit",
+          btnSelectAll:"select_all", btnShortcuts:"guide", editorClose:"back",
+        })) {
+          const control = $("#" + id);
+          control.setAttribute("aria-label", t(key));
+          control.removeAttribute("title");
+        }
+      }
       document.documentElement.lang = (lang === "zh") ? "zh-CN" : "en";
       setCssDropHere();
 
@@ -875,8 +1009,9 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       lblTabPreview.textContent = t("preview");
       lblTabGuide.textContent = t("guide");
 
-      dzTitle.textContent = t("dz_title");
-      dzDesc.innerHTML = t("dz_desc_html");
+      dzTitle.textContent = t(isAndroid ? "mobile_import" : "dz_title");
+      if (isAndroid) dzDesc.textContent = t("mobile_import_help");
+      else dzDesc.innerHTML = t("dz_desc_html");
 
       insertLabel.textContent = t("insert_label");
       insertAfter.placeholder = t("insert_placeholder");
@@ -940,8 +1075,9 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       editorTitle.textContent = t("editor_title");
       editorSub.textContent = t("editor_sub");
       editorDirtyBadge.textContent = t("edited_badge");
-      editorMiniHelp.innerHTML = t("editor_mini_help_html", {mod: modKeyName()});
-      floatingText.placeholder = t("text_placeholder");
+      if (isAndroid) editorMiniHelp.textContent = t("mobile_tools");
+      else editorMiniHelp.innerHTML = t("editor_mini_help_html", {mod: modKeyName()});
+      floatingText.placeholder = t(isAndroid ? "mobile_text" : "text_placeholder");
 
       // Signature modal labels
       sigTitle.textContent = t("sig_title");
@@ -962,7 +1098,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       if(mainImageDpiHint) mainImageDpiHint.textContent = t("image_dpi_hint");
 
       // Hint text
-      hint.textContent = pages.length ? t("hint_shortcuts", {mod: modKeyName()}) : t("hint_default");
+      hint.textContent = isAndroid ? "" : pages.length ? t("hint_shortcuts", {mod: modKeyName()}) : t("hint_default");
 
       // Refresh meta strings, insert label
       updateToolbar();
@@ -1093,7 +1229,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       insertAfter.max = String(pages.length);
 
       // Hint
-      hint.textContent = pages.length ? t("hint_shortcuts", {mod: modKeyName()}) : t("hint_default");
+      hint.textContent = isAndroid ? "" : pages.length ? t("hint_shortcuts", {mod: modKeyName()}) : t("hint_default");
 
       if(activeAppTab === "imagePdf") updateImagePdfToolbar();
     }
@@ -3491,7 +3627,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
         floatingText.dataset.by = "";
         floatingText.dataset.bw = "";
         floatingText.dataset.bh = "";
-      floatingText.placeholder = t("text_placeholder");
+      floatingText.placeholder = t(isAndroid ? "mobile_text" : "text_placeholder");
         floatingText.style.display = "none";
         if(floatingTextBar) floatingTextBar.style.display = "none";
         return;
@@ -4360,7 +4496,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       lblClipboard.textContent = isZh ? "模式：" : "Mode:";
       statClip.textContent = imagePdfResolutionMode?.value === "original" ? (isZh ? "原始" : "Original") : (isZh ? "限制" : "Limit");
       hint.textContent = isZh ? "图片 → PDF：选择 DPI、页面大小和放置方式，然后创建 PDF" : "Image → PDF: choose DPI, page size, placement, then create PDF";
-      if(imagePdfMeta) imagePdfMeta.textContent = count ? (isZh ? `${count} 张图片已载入` : `${count} image${count===1?"":"s"} loaded`) : (isZh ? "拖入图片，设置打印 DPI，然后导出 PDF" : "Drop images, set print DPI, export a PDF");
+      if(imagePdfMeta) imagePdfMeta.textContent = count ? (isZh ? `${count} 张图片已载入` : `${count} image${count===1?"":"s"} loaded`) : t("img_meta");
     }
 
     function updateDpiPresetButtons(){
@@ -4538,9 +4674,9 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
             <div class="imgpdf-name" title="${escapeHtml(it.name)}">#${idx+1} ${escapeHtml(it.name)}</div>
             <div class="imgpdf-meta">${it.width}×${it.height}px • ${humanBytes(it.size)}</div>
             <div class="imgpdf-actions">
-              <button class="mini-action" type="button" data-act="up">Up</button>
-              <button class="mini-action" type="button" data-act="down">Down</button>
-              <button class="mini-action danger" type="button" data-act="remove">Remove</button>
+              <button class="mini-action" type="button" data-act="up">${t("img_up")}</button>
+              <button class="mini-action" type="button" data-act="down">${t("img_down")}</button>
+              <button class="mini-action danger" type="button" data-act="remove">${t("img_remove")}</button>
             </div>
           </div>`;
         card.querySelector('[data-act="up"]').disabled = idx === 0;
@@ -4577,7 +4713,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
     function updateImagePdfSummary(){
       if(!imagePdfSummary) return;
       if(!imagePdfItems.length){
-        imagePdfSummary.textContent = "No images loaded.";
+        imagePdfSummary.textContent = t("img_empty");
         return;
       }
       const totalBytes = imagePdfItems.reduce((a,b)=>a + (b.size || 0), 0);
@@ -4591,8 +4727,8 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       btnExport.disabled = true;
       const oldBody = imagePdfExportBtn.textContent;
       const oldHeader = lblExport.textContent;
-      imagePdfExportBtn.textContent = "Creating…";
-      lblExport.textContent = "Creating…";
+      imagePdfExportBtn.textContent = t("img_creating");
+      lblExport.textContent = t("img_creating");
       try{
         const result = await buildImagePdfBytesFromItems(imagePdfItems);
         await downloadPdf(result.bytes, `images_${new Date().toISOString().slice(0,10)}.pdf`);
@@ -4611,7 +4747,7 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
       if(!imagePdfItems.length) return;
       imagePdfAddToEditorBtn.disabled = true;
       const old = imagePdfAddToEditorBtn.textContent;
-      imagePdfAddToEditorBtn.textContent = "Adding…";
+      imagePdfAddToEditorBtn.textContent = t("img_adding");
       try{
         const result = await buildImagePdfBytesFromItems(imagePdfItems);
         const bundle = await makeSourceFromPdfBytes(result.bytes, "image_pages.pdf", "image pages");
@@ -4796,7 +4932,11 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
 
     tabPreview.addEventListener("click", ()=> setTab("preview"));
     tabHelp.addEventListener("click", ()=> setTab("help"));
-    btnShortcuts.addEventListener("click", ()=> setTab(tabHelp.classList.contains("active") ? "preview" : "help"));
+    btnShortcuts.addEventListener("click", () => {
+      const showGuide = !tabHelp.classList.contains("active");
+      setTab(showGuide ? "help" : "preview");
+      if (showGuide && isAndroid) helpPanel.scrollIntoView({ block: "start" });
+    });
 
     btnRefreshPreview.addEventListener("click", ()=> schedulePreviewMaybe(true));
     autoPreview.addEventListener("change", ()=> schedulePreviewMaybe(true));
@@ -4824,6 +4964,12 @@ import { downloadPdf, initialLocale, initialPdf, isAndroid, openPdf } from './pl
     // Help panel rendering + offline controls
     // -------------------------------------------------------------------------
     function renderHelpPanel(){
+      if (isAndroid) {
+        const guide = document.createElement("p");
+        guide.textContent = t("mobile_help");
+        helpPanel.replaceChildren(guide);
+        return;
+      }
       helpPanel.innerHTML = t("help_html", {mod: modKeyName()});
       for (const id of ["btnCacheOffline", "btnClearOffline"]) {
         $("#" + id, helpPanel)?.closest(".box")?.remove();
