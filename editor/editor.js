@@ -1,4 +1,5 @@
 import { grayscalePdf } from './grayscale.js';
+import { createWipeTool, wipeStrings } from './wipe.js';
 import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, openPdf } from './platform.js';
   (() => {
     "use strict";
@@ -728,6 +729,8 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
   "img_meta": "选择图片并设置打印 DPI，然后导出 PDF。"
 });
 
+    for (const [code, strings] of Object.entries(wipeStrings)) Object.assign(I18N[code], strings);
+
     let lang = (() => {
       const saved = initialLocale || localStorage.getItem("pdf_studio_lang");
       if(["en", "fr", "zh"].includes(saved)) return saved;
@@ -824,6 +827,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
     const btnRedo = $("#btnRedo");
     const btnDelete = $("#btnDelete");
     const btnEdit = $("#btnEdit");
+    const btnWipe = $("#btnWipe");
     const btnExport = $("#btnExport");
     const btnClear = $("#btnClear");
     const btnSelectAll = $("#btnSelectAll");
@@ -1036,6 +1040,8 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
       lblRedo.textContent = t("redo");
       lblDelete.textContent = t("delete");
       lblEdit.textContent = t("edit");
+      $("#lblWipe").textContent = t("wipe_tool");
+      btnWipe.title = t("wipe_title");
       lblExport.textContent = t("export");
 
       lblSelectAll.textContent = t("select_all");
@@ -1242,6 +1248,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
       btnDelete.disabled = selected.size === 0;
       btnEdit.disabled = selected.size !== 1;
       btnExport.disabled = pages.length === 0;
+      btnWipe.disabled = pages.length === 0;
       btnClear.disabled = pages.length === 0;
       btnSelectAll.disabled = pages.length === 0;
       btnInvert.disabled = pages.length === 0;
@@ -1320,7 +1327,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
         ? [[imagePdfAddBtn, "img_add"], [imagePdfSortBtn, "img_sort"],
            [imagePdfAddToEditorBtn, "img_to_editor"], [imagePdfExportBtn, "img_create"]]
         : [[btnImport, "import", mod + "+O"], [btnExport, "export", mod + "+Shift+S"],
-           [btnEdit, "edit", "E"], [btnUndo, "undo", mod + "+Z"], [btnRedo, "redo", mod + "+Shift+Z"],
+           [btnEdit, "edit", "E"], [btnWipe, "wipe_title"], [btnUndo, "undo", mod + "+Z"], [btnRedo, "redo", mod + "+Shift+Z"],
            [$("#copyPages"), "copy", mod + "+C"], [$("#cutPages"), "cut", mod + "+X"],
            [$("#pastePages"), "paste", mod + "+V"], [$("#moveEarlier"), "earlier"],
            [$("#moveLater"), "later"], [btnDelete, "delete"], [btnSelectAll, "select_all"]];
@@ -2836,6 +2843,8 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
         btnExport.disabled = pages.length === 0;
       }
     }
+
+    const wipeTool = createWipeTool({ t, showToast, isAndroid, openPdf, downloadPdf, buildBytes: () => buildEditedPdfBytes() });
 
     let grayscaleBusy = false;
 
@@ -4632,7 +4641,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
     }
 
     window.addEventListener("keydown", (e)=>{
-      if (toolDialog.open) return;
+      if (toolDialog.open || wipeTool.isOpen()) return;
       if (sigModal.classList.contains("show")) {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -4758,6 +4767,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
       btnRedo.disabled = true;
       btnDelete.disabled = true;
       btnEdit.disabled = true;
+      btnWipe.disabled = true;
       btnSelectAll.disabled = true;
       btnInvert.disabled = true;
       btnClear.disabled = count === 0;
@@ -5170,7 +5180,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
 
     // V7: paste images/files into the active workspace.
     window.addEventListener("paste", async (e)=>{
-      if(isEditorOpen()) return;
+      if(isEditorOpen() || wipeTool.isOpen()) return;
       const target = e.target;
       if(target && target.closest && target.closest("input, textarea, select, [contenteditable='true']")) return;
       const items = Array.from(e.clipboardData?.items || []);
@@ -5199,6 +5209,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
     btnRedo.addEventListener("click", redo);
     btnDelete.addEventListener("click", deleteSelected);
     btnEdit.addEventListener("click", openEditorForSelection);
+    btnWipe.addEventListener("click", () => wipeTool.open());
     btnExport.addEventListener("click", ()=> isImagePdfMode() ? exportImagePdf() : exportPdf());
     btnClear.addEventListener("click", ()=> isImagePdfMode() ? clearImagePdfItems() : clearWorkspace());
     btnSelectAll.addEventListener("click", selectAll);
