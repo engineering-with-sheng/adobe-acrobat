@@ -50,6 +50,7 @@
     <string name="fill_fields">Fill form fields</string>
     <string name="rotate_page">Rotate current page in a copy</string>
     <string name="extract_page">Extract current page</string>
+    <string name="donate">Donate</string>
     <string name="contact_sheng">Contact Sheng Qi</string>
     <string name="pdf_tools">PDF tools</string>
     <string name="save_before_share">Save a copy before sharing your changes.</string>

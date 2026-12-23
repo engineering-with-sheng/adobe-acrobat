@@ -1,6 +1,6 @@
 # Paperline PDF
 
-A free PDF app by Sheng Qi for Android, macOS, Linux, and Windows. [Open the download page](https://engineering-with-sheng.github.io/adobe-acrobat/) · [Contact](https://engineering-with-sheng.github.io/cv-portfolio/)
+A free PDF app by Sheng Qi for Android, macOS, Linux, and Windows. [Open the download page](https://engineering-with-sheng.github.io/adobe-acrobat/) · [Contact](mailto:thepotentialdropout@gmail.com) · [Donate](https://www.patreon.com/ThePotentialDropout)
 
 Paperline works on Android 8.0 and later. It has no account, payment, app activation, network permission, or analytics. Android grants file access through the system picker.
 
@@ -15,7 +15,9 @@ Paperline works on Android 8.0 and later. It has no account, payment, app activa
 
 ### Wipe or replace words
 
-Choose **Wipe words** in the editor to remove private details before sharing a PDF, web page (HTML), CSV file or Excel workbook. Type a word, phrase or number, or select it on the page, then choose **Wipe** or **Replace**. In a PDF, **Cover an area** wipes pictures and scans.
+Choose **Wipe words** in the editor to remove private details before sharing a PDF, web page (HTML), CSV file or Excel workbook. Type a word, phrase or number, or select it on the page, then choose **Wipe** or **Replace**. Add many words at once, one per line, and set **Wipe**, **Replace with** or **Only highlight** for each. Every match is highlighted. Star a word to keep it in your check list, which is saved on the device and used on every file you open.
+
+Open several files of different types together. PDF pages, Excel sheets and web page tabs each appear as a page, and one export saves all the clean files, in their own formats, in a .zip. In a PDF, **Cover an area** wipes pictures and scans.
 
 A PDF export is a new PDF built from redrawn pages at 200 DPI, with a new search layer for the text that remains. The original PDF's text, fonts, metadata, form data, comments, attachments and earlier revisions are not copied. Form fields, links and bookmarks are not kept.
 
@@ -28,6 +30,10 @@ Other files keep their format:
 Paperline reads every finished file back and does not save it if a wiped word is still there.
 
 Words inside pictures and handwriting are not detected, so check every page. A blank space can still hint at the length of the wiped word.
+
+#### Disclaimer
+
+Use Paperline only for lawful purposes. Do not use it to forge or falsify documents, commit fraud, mislead anyone, or hide or destroy records you are required to keep. Keep your original files. Paperline and its author are not responsible for misuse or for any harm that results from it. All responsibility rests with the user, including anyone who ignores these warnings.
 
 Open **Advanced editor** on Android to access the shared desktop editor. It supports thumbnail-based page organization, insert, delete, copy, cut and paste, page previews, ink, text and image overlays, highlighting, cover-up boxes, drawn signatures, experimental replacement of some existing PDF text, and configurable image-to-PDF conversion. A cover-up box only hides content. Use **Wipe words** to remove it permanently.
 

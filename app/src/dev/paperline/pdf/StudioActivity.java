@@ -224,6 +224,7 @@ public final class StudioActivity extends Activity {
     private static String exportType(String name) {
         if (name.endsWith(".html")) return "text/html";
         if (name.endsWith(".csv")) return "text/csv";
+        if (name.endsWith(".zip")) return "application/zip";
         if (name.endsWith(".tsv")) return "text/tab-separated-values";
         if (name.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         return "application/pdf";

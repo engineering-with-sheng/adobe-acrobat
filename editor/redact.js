@@ -287,25 +287,44 @@ function countIn(text, rule) {
   return (value.match(compileRule(rule.term, { ...rule, wholeWords: false })) || []).length;
 }
 
-export function findMatches(analysis, rule) {
-  const pattern = compileRule(rule.term, rule);
-  const found = new Map();
-  if (!pattern) return [];
-  for (const { characters, owners } of analysis.texts) {
+export const ruleKey = ({ term, matchCase, wholeWords }) => JSON.stringify([term, !!matchCase, !!wholeWords]);
+// Undecided words are only pointed out, so words that will change take priority.
+export const byPriority = (a, b) => Number(!!a.find) - Number(!!b.find) || b.term.length - a.term.length;
+
+function searchable(source, matchCase) {
+  source.cache ||= {};
+  return source.cache[matchCase ? 'exact' : 'folded'] ||= (() => {
     let text = '';
     const positions = [];
-    characters.forEach((character, index) => {
+    source.characters.forEach((character, index) => {
       let value = plain(character);
-      if (!rule.matchCase) value = value.toLowerCase();
+      if (!matchCase) value = value.toLowerCase();
       for (let i = 0; i < value.length; i++) positions.push(index);
       text += value;
     });
+    return { text, positions };
+  })();
+}
+
+export function findMatches(analysis, rule) {
+  const cache = analysis.found ||= new Map(), name = ruleKey(rule);
+  if (!cache.has(name)) cache.set(name, searchPage(analysis, rule));
+  return cache.get(name);
+}
+
+function searchPage(analysis, rule) {
+  const pattern = compileRule(rule.term, rule);
+  const found = new Map();
+  if (!pattern) return [];
+  for (const source of analysis.texts) {
+    const { owners } = source;
+    const { text, positions } = searchable(source, rule.matchCase);
     for (const match of text.matchAll(pattern)) {
       const hit = new Set();
       for (let i = match.index; i < match.index + match[0].length; i++) if (owners[positions[i]]) hit.add(owners[positions[i]]);
       const glyphs = [...hit];
       const key = glyphs.map(glyph => glyph.id).sort((a, b) => a - b).join(',');
-      if (glyphs.length && !found.has(key)) found.set(key, { key, glyphs, rule });
+      if (glyphs.length && !found.has(key)) found.set(key, { key, glyphs });
     }
   }
   return [...found.values()];
@@ -315,12 +334,12 @@ export function findMatches(analysis, rule) {
 export function planPage(analysis, rules, skipped = new Set(), pageIndex = 0) {
   const claimed = new Set();
   const matches = [];
-  for (const rule of [...rules].sort((a, b) => b.term.length - a.term.length)) {
+  for (const rule of [...rules].sort(byPriority)) {
     for (const match of findMatches(analysis, rule)) {
       const id = `${pageIndex}:${rule.id}:${match.key}`;
       const remaining = match.glyphs.filter(glyph => !claimed.has(glyph));
       if (!remaining.length) continue;
-      const active = !skipped.has(id);
+      const active = !rule.find && !skipped.has(id);
       if (active) remaining.forEach(glyph => claimed.add(glyph));
       matches.push({ id, rule, active, glyphs: remaining, replacement: remaining.length === match.glyphs.length ? rule.replacement : '' });
     }

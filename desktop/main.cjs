@@ -3,7 +3,8 @@ const path = require('node:path')
 const { readFile } = require('node:fs/promises')
 
 const origin = 'paperline://editor'
-const contact = 'https://engineering-with-sheng.github.io/cv-portfolio/'
+const contact = 'mailto:thepotentialdropout@gmail.com'
+const donate = 'https://www.patreon.com/ThePotentialDropout'
 protocol.registerSchemesAsPrivileged([{
   scheme: 'paperline',
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
@@ -25,7 +26,7 @@ async function openWindow() {
   window.webContents.on('will-attach-webview', (event) => event.preventDefault())
   window.webContents.on('will-navigate', (event, url) => {
     event.preventDefault()
-    if (url === contact) void shell.openExternal(contact)
+    if (url === contact || url === donate) void shell.openExternal(url)
   })
   await window.loadURL(origin + '/index.html')
 }
@@ -73,7 +74,10 @@ app.whenReady().then(async () => {
     { role: 'editMenu' },
     { role: 'viewMenu' },
     { role: 'windowMenu' },
-    { role: 'help', submenu: [{ label: 'Contact Sheng Qi', click: () => void shell.openExternal(contact) }] },
+    { role: 'help', submenu: [
+      { label: 'Contact Sheng Qi', click: () => void shell.openExternal(contact) },
+      { label: 'Donate', click: () => void shell.openExternal(donate) },
+    ] },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(menu))
   await openWindow()

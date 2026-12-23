@@ -98,7 +98,7 @@ body { background:var(--bg); }
 #btnLang { color-scheme:dark; text-align:center; }
 #returnToFiles { display:none; }
 [data-platform=android] #returnToFiles { display:inline-flex; margin-right:6px; }
-[data-platform=android] #btnLang, [data-platform=android] #contactLink { display:none; }
+[data-platform=android] #btnLang, [data-platform=android] .contact-link { display:none; }
 @media (max-width: 720px) {
   .app { padding:8px; gap:8px; }
   header { padding:8px; gap:8px; }

@@ -1,6 +1,6 @@
 // Wipe or replace words in HTML, CSV and Excel files. As with PDFs, a new file is written from
 // what can be seen. Anything not recognised as visible content is left out instead of searched.
-import { compileRule, plainText } from './redact.js';
+import { byPriority, compileRule, plainText, ruleKey } from './redact.js';
 import { strFromU8, strToU8, unzipSync, zipSync } from './vendor/fflate.mjs';
 
 // Phones sometimes report a file without its extension, so its type counts too.
@@ -42,6 +42,12 @@ function ranges(text, rule, cache, pattern = compileRule(rule.term, rule)) {
 }
 
 export function findText(page, rule) {
+  const cache = page.found ||= new Map(), name = ruleKey(rule);
+  if (!cache.has(name)) cache.set(name, searchPage(page, rule));
+  return cache.get(name);
+}
+
+function searchPage(page, rule) {
   const pattern = compileRule(rule.term, rule);
   const found = ranges(page.text, rule, page.cache ||= {}, pattern).map(([start, end]) => ({ start, end }));
   // A number can be stored differently from how it is displayed: 4539148803436467 shows as 4.53915E+15.
@@ -53,17 +59,18 @@ export function findText(page, rule) {
 }
 
 export function planText(page, rules, skipped = new Set(), pageIndex = 0) {
-  const matches = [], claimed = [];
-  for (const rule of [...rules].sort((a, b) => b.term.length - a.term.length)) {
+  const matches = [], claimed = new Uint8Array(page.text.length);
+  for (const rule of [...rules].sort(byPriority)) {
     for (const { start, end } of findText(page, rule)) {
-      let parts = [[start, end]];
-      for (const [from, to] of claimed) {
-        parts = parts.flatMap(([a, b]) => (to <= a || from >= b ? [[a, b]] : [[a, from], [to, b]].filter(([x, y]) => y > x)));
+      const parts = [];
+      for (let i = start; i < end; i++) {
+        if (claimed[i]) continue;
+        if (parts.length && parts.at(-1)[1] === i) parts.at(-1)[1]++; else parts.push([i, i + 1]);
       }
       if (!parts.length) continue;
       const id = `${pageIndex}:${rule.id}:${start}-${end}`;
-      const active = !skipped.has(id);
-      if (active) claimed.push(...parts);
+      const active = !rule.find && !skipped.has(id);
+      if (active) claimed.fill(1, start, end);
       const whole = parts.length === 1 && parts[0][0] === start && parts[0][1] === end;
       matches.push({ id, rule, active, parts, replacement: whole ? rule.replacement : '' });
     }
@@ -206,6 +213,8 @@ const cleanCss = (css) => css.replace(/\/\*[\s\S]*?(\*\/|$)/g, '').replace(/<!--
 function cleanHtml(source) {
   const parsed = new DOMParser().parseFromString(source, 'text/html');
   let linkedPictures = false;
+  let tabs = findTabs(parsed);
+  for (const { panel } of tabs) panel.removeAttribute('hidden');
   for (const element of parsed.querySelectorAll(REMOVED)) element.remove();
   const walker = parsed.createTreeWalker(parsed, NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_PROCESSING_INSTRUCTION);
   const remarks = [];
@@ -219,6 +228,7 @@ function cleanHtml(source) {
       for (const key of ['class', 'id', 'style']) if (element.hasAttribute(key)) plain.setAttribute(key, element.getAttribute(key));
       plain.append(...element.childNodes);
       element.replaceWith(plain);
+      tabs = tabs.map(tab => (tab.panel === element ? { ...tab, panel: plain } : tab));
       cleanAttributes(plain, false);
     } else cleanAttributes(element, drawing);
   }
@@ -236,7 +246,22 @@ function cleanHtml(source) {
     if (element.localName === 'img' && !element.getAttribute('src')) element.remove();
   }
   for (const style of parsed.querySelectorAll('style')) style.textContent = cleanCss(style.textContent);
-  return { root: parsed.documentElement, linkedPictures };
+  return { root: parsed.documentElement, linkedPictures, tabs: tabs.filter(({ panel }) => parsed.documentElement.contains(panel)) };
+}
+
+// Only one tab of a web page shows at a time. The others are content too, not hidden leftovers.
+function findTabs(parsed) {
+  const panels = [...parsed.querySelectorAll('[role=tabpanel],.tab-pane,.tab-panel,.tabpanel,.tabcontent')];
+  if (panels.length < 2) return [];
+  const controls = [...parsed.querySelectorAll('[role=tab],[aria-controls],[data-target],[data-bs-target],a[href^="#"],button[onclick]')];
+  return panels.map(panel => {
+    const { id } = panel;
+    const labelled = parsed.getElementById(panel.getAttribute('aria-labelledby') || '');
+    const control = labelled || (id && controls.find(element => element.getAttribute('aria-controls') === id
+      || ['href', 'data-target', 'data-bs-target'].some(name => element.getAttribute(name) === '#' + id)
+      || /['"]([^'"]+)['"]/.exec(element.getAttribute('onclick') || '')?.[1] === id));
+    return { panel, name: (control?.textContent || '').replace(/\s+/g, ' ').trim() };
+  });
 }
 
 function indexHtml(root) {
@@ -298,15 +323,26 @@ const htmlSource = (root) => `<!DOCTYPE html>\n${root.outerHTML.replace(/<head([
 
 function openHtml(bytes) {
   const head = strFromU8(bytes.subarray(0, 2048), true);
-  const { root, linkedPictures } = cleanHtml(decode(bytes, /charset\s*=\s*["']?([\w-]+)/i.exec(head)?.[1]));
+  const { root, linkedPictures, tabs } = cleanHtml(decode(bytes, /charset\s*=\s*["']?([\w-]+)/i.exec(head)?.[1]));
   const pages = [indexHtml(root)];
+  const outer = tabs.filter(({ panel }) => !tabs.some(other => other.panel !== panel && other.panel.contains(panel)));
+  const panels = outer.length > 1 ? outer : [];
+  const reveal = (element) => {
+    for (const [name, value] of [['display', 'block'], ['visibility', 'visible'], ['opacity', '1']]) element.style.setProperty(name, value, 'important');
+  };
+  // Show one tab at a time, as the original page did.
+  const showTab = (copy, tab) => {
+    const elements = [...copy.querySelectorAll('*')], order = [...root.querySelectorAll('*')];
+    panels.forEach(({ panel }, index) => { if (index !== tab) elements[order.indexOf(panel)].style.setProperty('display', 'none', 'important'); });
+  };
   return {
-    kind: 'html', root, pages, notes: linkedPictures ? ['wipe_note_pictures'] : [], extension: 'html', type: 'text/html',
+    kind: 'html', root, pages, tabs: panels.map(({ name }) => name), notes: [...(linkedPictures ? ['wipe_note_pictures'] : []), ...(panels.length ? ['wipe_note_tabs'] : [])], extension: 'html', type: 'text/html',
     // Text the page hides would otherwise travel along unseen. The live preview knows what is hidden.
     prune(live) {
       const originals = [root, ...root.querySelectorAll('*')];
       const drawn = [live.documentElement, ...live.documentElement.querySelectorAll('*')].filter(node => node.localName !== 'meta');
       if (originals.length !== drawn.length) throw new Error('The page could not be read safely.');
+      for (const { panel } of tabs) { reveal(drawn[originals.indexOf(panel)]); reveal(panel); }
       let hidden = 0;
       const doomed = [];
       drawn.forEach((element, index) => {
@@ -324,10 +360,11 @@ function openHtml(bytes) {
       if (hidden) this.notes.push('wipe_note_hidden_html');
     },
     // Marks are drawn on a copy, so the exported page never contains them.
-    preview(plan, style, after, target) {
+    preview(plan, style, after, target, tab = 0) {
       const edits = editsOf(plan, style);
-      if (after) return target.importNode(applyHtml(root, pages[0], edits), true);
-      const copy = target.importNode(root, true);
+      const copy = target.importNode(after ? applyHtml(root, pages[0], edits) : root, true);
+      showTab(copy, tab);
+      if (after) return copy;
       const marked = indexHtml(copy);
       pages[0].segments.forEach((segment, index) => {
         const { node, attribute } = marked.segments[index];
@@ -339,13 +376,23 @@ function openHtml(bytes) {
           const mark = target.createElement('mark');
           mark.textContent = text;
           mark.dataset.wipe = match.id;
-          mark.setAttribute('style', `cursor:pointer;color:inherit;outline:1px ${match.active ? 'solid' : 'dashed'} ${match.replacement ? '#1f62b5' : '#c22c22'};`
-            + `background:${!match.active ? 'none' : match.replacement ? '#2f7fe059' : '#e2483d59'}`);
+          const [line, fill] = match.rule.find ? ['#a87900', '#ffd83d'] : match.replacement ? ['#1f62b5', '#a9cdf7'] : ['#c22c22', '#f7aaa4'];
+          const marked = match.active || match.rule.find;
+          // The page may use light text, so a filled highlight brings its own dark text.
+          mark.setAttribute('style', `cursor:pointer;outline:${marked ? '2px solid' : '1px dashed'} ${line};`
+            + (marked ? `color:#17211d;background:${fill}` : 'color:inherit;background:none'));
           return mark;
         }));
       });
       return copy;
     },
+    // The tab a match is on, or -1 when it is outside the tabs and always visible.
+    tabOf: ({ parts }) => {
+      const spot = pages[0].segments.find(({ start, end }) => parts.some(([from, to]) => from < end && to > start));
+      return panels.findIndex(({ panel }) => panel.contains(spot?.node));
+    },
+    canShow: ({ parts }) => pages[0].segments.some(({ start, end, node, attribute }) => !attribute
+      && !node.parentNode.closest('title,textarea,option,svg') && parts.some(([from, to]) => from < end && to > start)),
     build(plans, style, rules) {
       const output = applyHtml(root, pages[0], editsOf(plans[0], style));
       scrubNames(output, rules);
@@ -635,6 +682,8 @@ export async function openTextFile(file) {
   }
   return openCsv(bytes, /\.tsv$/i.test(file.name) ? 'tsv' : 'csv');
 }
+
+export const zipFiles = (entries) => zipSync(Object.fromEntries(entries.map(([name, bytes]) => [name, [bytes, { level: /\.(pdf|xlsx)$/.test(name) ? 0 : 6 }]])));
 
 // Build the file, open it again, and refuse it when a wiped word can still be read.
 export function buildCleanFile(document, plans, rules, style) {
