@@ -94,7 +94,8 @@
         <select class="btn lang" id="btnLang" aria-label="Language">
           <option value="en">English</option><option value="fr">Français</option><option value="zh">简体中文</option>
         </select>
-        <a class="btn contact-link" id="contactLink" href="https://engineering-with-sheng.github.io/cv-portfolio/">Contact</a>
+        <a class="btn contact-link" id="contactLink" href="mailto:thepotentialdropout@gmail.com">Contact</a>
+        <a class="btn contact-link" id="donateLink" href="https://www.patreon.com/ThePotentialDropout">Donate</a>
 
         <button class="btn" id="btnShortcuts" type="button" aria-haspopup="dialog">Tools</button>
       </div>
@@ -383,14 +384,17 @@
       <button class="btn" id="wipeClose" type="button" data-i18n="close"></button>
     </div>
     <div class="wipe-main">
+      <p class="wipe-disclaimer"><strong data-i18n="wipe_disclaimer_title"></strong> <span data-i18n="wipe_disclaimer"></span></p>
       <div class="wipe-side">
         <form id="wipeForm" autocomplete="off">
           <label for="wipeTerm" data-i18n="wipe_term"></label>
-          <input id="wipeTerm" type="text" spellcheck="false" autocomplete="off">
+          <textarea id="wipeTerm" rows="3" spellcheck="false" autocomplete="off" aria-describedby="wipeTyped"></textarea>
+          <p id="wipeTyped" class="wipe-note" role="status"></p>
           <label for="wipeReplacement" data-i18n="wipe_replacement"></label>
           <input id="wipeReplacement" type="text" spellcheck="false" autocomplete="off">
           <label class="wipe-check"><input id="wipeCase" type="checkbox"><span data-i18n="wipe_case"></span></label>
           <label class="wipe-check"><input id="wipeWhole" type="checkbox" checked><span data-i18n="wipe_whole"></span></label>
+          <label class="wipe-check"><input id="wipeSave" type="checkbox"><span data-i18n="wipe_save"></span></label>
           <div class="wipe-buttons">
             <button class="btn danger" id="wipeAdd" type="button" data-i18n="wipe_action"></button>
             <button class="btn" id="wipeReplace" type="button" data-i18n="wipe_replace_action"></button>
@@ -398,7 +402,10 @@
         </form>
         <h3 data-i18n="wipe_list"></h3>
         <p id="wipeEmpty" class="wipe-note" data-i18n="wipe_list_empty"></p>
-        <ul id="wipeRules"></ul>
+        <ul id="wipeRules" class="wipe-rules"></ul>
+        <h3><span data-i18n="wipe_checklist"></span> <span id="wipeChecklistCount"></span></h3>
+        <p id="wipeChecklistNote" class="wipe-note"></p>
+        <details id="wipeIdleBox" hidden><summary id="wipeIdleCount"></summary><ul id="wipeIdle" class="wipe-rules"></ul></details>
         <label for="wipeStyle" data-i18n="wipe_style"></label>
         <select id="wipeStyle" class="btn">
           <option value="blank" data-i18n="wipe_blank"></option>
@@ -414,6 +421,12 @@
             <button class="btn" id="wipeModeArea" type="button" aria-pressed="false" data-i18n="wipe_mode_area"></button>
           </div>
           <label class="wipe-check"><input id="wipeAfter" type="checkbox"><span data-i18n="wipe_after"></span></label>
+          <button class="btn" id="wipeAddFiles" type="button" data-i18n="wipe_add_files"></button>
+          <input id="wipeInput" type="file" hidden multiple accept="application/pdf,image/*,text/html,text/csv,.html,.htm,.xhtml,.csv,.tsv,.xlsx,.xlsm,.xltx,.xls">
+        </div>
+        <div class="wipe-bar wipe-files">
+          <select id="wipeGoto" class="btn"></select>
+          <button class="btn" id="wipeRemoveFile" type="button" data-i18n="wipe_drop_file"></button>
           <div class="wipe-pages" id="wipePages">
             <button class="btn" id="wipePrev" type="button">←</button>
             <span id="wipePage" role="status"></span>

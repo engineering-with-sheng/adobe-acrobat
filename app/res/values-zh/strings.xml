@@ -50,6 +50,7 @@
     <string name="fill_fields">填写表单</string>
     <string name="rotate_page">在副本中旋转当前页</string>
     <string name="extract_page">提取当前页</string>
+    <string name="donate">捐赠</string>
     <string name="contact_sheng">联系 Sheng Qi</string>
     <string name="pdf_tools">PDF 工具</string>
     <string name="save_before_share">请先保存副本，再分享更改。</string>

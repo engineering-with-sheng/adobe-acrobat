@@ -429,6 +429,7 @@ import { downloadFile, downloadPdf, grayscaleRequested, initialLocale, initialPd
   "earlier": "← Earlier",
   "later": "Later →",
   "contact": "Contact",
+  "donate": "Donate",
   "language": "Language",
   "offline": "The editor and PDF engines are included and work offline.",
   "pdf_editor": "PDF Editor",
@@ -461,6 +462,7 @@ import { downloadFile, downloadPdf, grayscaleRequested, initialLocale, initialPd
   "earlier": "← Avant",
   "later": "Après →",
   "contact": "Contact",
+  "donate": "Faire un don",
   "language": "Langue",
   "offline": "L’éditeur et ses moteurs PDF fonctionnent hors ligne.",
   "pdf_editor": "Éditeur PDF",
@@ -493,6 +495,7 @@ import { downloadFile, downloadPdf, grayscaleRequested, initialLocale, initialPd
   "earlier": "← 前移",
   "later": "后移 →",
   "contact": "联系",
+  "donate": "捐赠",
   "language": "语言",
   "offline": "编辑器和 PDF 引擎均已内置，可离线使用。",
   "pdf_editor": "PDF 编辑器",
@@ -1015,7 +1018,7 @@ import { downloadFile, downloadPdf, grayscaleRequested, initialLocale, initialPd
       for (const element of $$("[data-i18n]")) element.textContent = t(element.dataset.i18n);
       for (const [id, key] of Object.entries({
         copyPages:"copy", cutPages:"cut", pastePages:"paste",
-        moveEarlier:"earlier", moveLater:"later", contactLink:"contact",
+        moveEarlier:"earlier", moveLater:"later", contactLink:"contact", donateLink:"donate",
       })) $("#" + id).textContent = t(key);
       $("#returnToFiles").setAttribute("aria-label", t("back"));
       $("#editUndo").setAttribute("aria-label", t("undo"));
@@ -2019,13 +2022,10 @@ import { downloadFile, downloadPdf, grayscaleRequested, initialLocale, initialPd
       const files = Array.from(fileList || []).filter(isSupportedImportFile);
       const openWipe = wipeAfterImport;
       wipeAfterImport = false;
-      // Web pages and spreadsheets have no PDF pages. They open straight in the wipe window.
-      const textFiles = files.filter(file => isTextFile(file) && !isPdfFile(file) && !isImageFile(file));
-      if(textFiles.length){
-        const rest = files.filter(file => !textFiles.includes(file));
-        if(rest.length) await importFiles(rest, insertIndex);
-        if(textFiles.length > 1) showToast(t("wipe_title"), t("wipe_one_file"));
-        await wipeTool.openFile(textFiles[0]);
+      // Web pages and spreadsheets have no PDF pages. A batch with any of them opens in the wipe window,
+      // where every file keeps its own format.
+      if(files.length && (openWipe || files.some(file => isTextFile(file) && !isPdfFile(file) && !isImageFile(file)))){
+        await wipeTool.open(files);
         return;
       }
       if(files.length === 0){
@@ -2086,7 +2086,6 @@ import { downloadFile, downloadPdf, grayscaleRequested, initialLocale, initialPd
           t("toast_imported_detail", {pages: totalPages, bytes: totalBytes}),
           "ok"
         );
-        if(openWipe) await wipeTool.open();
       }
     }
 
@@ -2858,7 +2857,11 @@ import { downloadFile, downloadPdf, grayscaleRequested, initialLocale, initialPd
       }
     }
 
-    const wipeTool = createWipeTool({ t, showToast, isAndroid, openPdf, downloadFile, buildBytes: () => buildEditedPdfBytes() });
+    const wipeTool = createWipeTool({ t, showToast, isAndroid, openPdf, downloadFile,
+      workspaceBytes: () => pages.length ? buildEditedPdfBytes() : null,
+      pdfBytes: async (file) => isPdfFile(file) ? new Uint8Array(await file.arrayBuffer())
+        : isImageFile(file) ? createSingleImagePdfBytes(file, {dpi:pageDpiValue(mainImageDpi, 300), quality:0.98, bg:"#ffffff"}) : null,
+    });
 
     let grayscaleBusy = false;
 

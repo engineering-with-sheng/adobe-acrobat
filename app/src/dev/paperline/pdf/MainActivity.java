@@ -37,7 +37,8 @@ import java.util.function.IntFunction;
 import org.json.JSONArray;
 
 public final class MainActivity extends Activity {
-    private static final String CONTACT = "https://engineering-with-sheng.github.io/cv-portfolio/";
+    private static final String CONTACT = "thepotentialdropout@gmail.com";
+    private static final String DONATE = "https://www.patreon.com/ThePotentialDropout";
     private static final int GREEN = 0xff16463c, INK = 0xff192e28, PAPER = 0xfff7f6ef, MUTED = 0xff4d635a;
     private static final int OPEN = 1, SAVE = 2, MERGE = 3, IMAGES = 4;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -201,6 +202,7 @@ public final class MainActivity extends Activity {
         list.addView(button(getString(R.string.combine_pdfs), () -> pick(MERGE, "application/pdf", true)));
         list.addView(button(getString(R.string.images_to_pdf), () -> pick(IMAGES, "image/*", true)));
         list.addView(button(getString(R.string.advanced_editor), () -> openStudio(false)));
+        list.addView(button(getString(R.string.donate), this::donate));
         TextView recent = label(getString(R.string.recent), 23, INK);
         recent.setPadding(0, dp(23), 0, dp(8));
         list.addView(recent);
@@ -259,8 +261,12 @@ public final class MainActivity extends Activity {
         return background;
     }
     private void contact() {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(CONTACT))); }
+        try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + CONTACT))); }
         catch (android.content.ActivityNotFoundException e) { message(CONTACT); }
+    }
+    private void donate() {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DONATE))); }
+        catch (android.content.ActivityNotFoundException e) { message(DONATE); }
     }
     private JSONArray recent() {
         try { return new JSONArray(getPreferences(0).getString("recent", "[]")); }
@@ -682,7 +688,7 @@ public final class MainActivity extends Activity {
         if (busy) return;
         String[] actions = {getString(R.string.save_copy), getString(R.string.share_pdf), getString(R.string.fill_fields),
                 getString(R.string.reorder_pages), getString(R.string.rotate_page), getString(R.string.extract_page),
-                getString(R.string.grayscale_copy), getString(R.string.advanced_editor), getString(R.string.contact_sheng)};
+                getString(R.string.grayscale_copy), getString(R.string.advanced_editor), getString(R.string.contact_sheng), getString(R.string.donate)};
         new AlertDialog.Builder(this).setTitle(getString(R.string.pdf_tools)).setItems(actions, (d, i) -> {
             switch (i) {
                 case 0: copies = 0; save(); break;
@@ -694,6 +700,7 @@ public final class MainActivity extends Activity {
                 case 6: openStudio(true, true); break;
                 case 7: openStudio(true); break;
                 case 8: contact(); break;
+                case 9: donate(); break;
             }
         }).show();
     }
