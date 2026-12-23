@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -31,6 +32,7 @@ import java.util.concurrent.Executors;
 public final class StudioActivity extends Activity {
     private static final String HOST = "paperline.invalid";
     private static final int PICK = 1, SAVE = 2;
+    private static final String PENDING = "pendingExport";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final SaveBridge bridge = new SaveBridge();
     private WebView editor;
@@ -48,6 +50,15 @@ public final class StudioActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        // Android can close this screen while the save picker is open. Keep the prepared file for its answer.
+        String waiting = state == null ? null : state.getString(PENDING);
+        if (waiting != null) {
+            File prepared = new File(getCacheDir(), waiting);
+            if (prepared.isFile()) {
+                staging = prepared;
+                awaitingDestination = true;
+            }
+        }
         getWindow().setStatusBarColor(0xff16463c);
         getWindow().setNavigationBarColor(0xff16463c);
         initialDocument = getIntent().getData();
@@ -88,7 +99,11 @@ public final class StudioActivity extends Activity {
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(images ? "image/*" : "*/*")
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-                if (!images) pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
+                if (!images) pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*",
+                        "text/html", "application/xhtml+xml", "text/csv", "text/comma-separated-values", "text/tab-separated-values",
+                        "application/vnd.ms-excel", "application/vnd.ms-excel.sheet.macroenabled.12",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.template"});
                 startActivityForResult(pick, PICK);
                 return true;
             }
@@ -105,6 +120,8 @@ public final class StudioActivity extends Activity {
         String closePanel = "(() => {"
                 + "const tools = document.getElementById('toolDialog');"
                 + "if (tools?.open) { tools.close(); return true; }"
+                + "if (document.getElementById('wipeDialog')?.open) {"
+                + "document.getElementById('wipeClose').click(); return true; }"
                 + "for (const [modal, button] of [['sigModal','sigCancel'], ['editorModal','editorClose']]) {"
                 + "if (document.getElementById(modal)?.classList.contains('show')) {"
                 + "document.getElementById(button).click(); return true; }}"
@@ -177,7 +194,15 @@ public final class StudioActivity extends Activity {
             staging = null;
             awaitingDestination = false;
         }
-        if (pending == null) return;
+        if (pending == null) {
+            if (destination != null) {
+                // The picker already made an empty document. Remove it so it is not mistaken for the export.
+                try { DocumentsContract.deleteDocument(getContentResolver(), destination); }
+                catch (IOException | RuntimeException ignored) {}
+                notifyUser(R.string.cannot_save);
+            }
+            return;
+        }
         if (destination == null) {
             pending.delete();
             return;
@@ -194,6 +219,14 @@ public final class StudioActivity extends Activity {
                 pending.delete();
             }
         });
+    }
+
+    private static String exportType(String name) {
+        if (name.endsWith(".html")) return "text/html";
+        if (name.endsWith(".csv")) return "text/csv";
+        if (name.endsWith(".tsv")) return "text/tab-separated-values";
+        if (name.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        return "application/pdf";
     }
 
     private void notifyUser(int label) {
@@ -255,7 +288,7 @@ public final class StudioActivity extends Activity {
                 String name = exportName;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pdf")
+                    Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(exportType(name))
                             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, name);
                     startActivityForResult(create, SAVE);
                 });
@@ -281,10 +314,19 @@ public final class StudioActivity extends Activity {
         }
     }
 
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        synchronized (bridge) {
+            if (awaitingDestination && staging != null) state.putString(PENDING, staging.getName());
+        }
+    }
+
     @Override protected void onDestroy() {
         synchronized (bridge) {
-            awaitingDestination = false;
-            bridge.cancelSave();
+            if (!awaitingDestination || isFinishing()) {
+                awaitingDestination = false;
+                bridge.cancelSave();
+            }
         }
         if (chooser != null) chooser.onReceiveValue(null);
         editor.removeJavascriptInterface("PaperlineAndroid");

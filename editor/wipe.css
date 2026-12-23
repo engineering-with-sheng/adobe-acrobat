@@ -44,11 +44,23 @@
 .wipe-mark[aria-pressed=false] { background:none; border:1px dashed #777; }
 .wipe-mark.area { background:#e2483d59; }
 .wipe-picked { background:#f3c62f73; pointer-events:none; }
+#wipeFile { min-height:100%; color:#17211d; background:#fff; border-radius:10px; }
+.wipe [hidden] { display:none !important; }
+#wipeFile iframe { display:block; width:100%; height:300px; border:0; border-radius:10px; background:#fff; }
+#wipeFile table { border-collapse:collapse; font-size:13px; cursor:text; }
+#wipeFile caption { padding:8px 10px; font-weight:600; text-align:left; }
+#wipeFile th { padding:4px 8px; font-weight:500; color:#52625b; background:#eef2f0; border:1px solid #d3dbd7; user-select:none; }
+#wipeFile thead th { position:sticky; top:0; z-index:1; }
+#wipeFile td { min-width:40px; max-width:420px; padding:4px 8px; border:1px solid #d3dbd7; white-space:pre-wrap; overflow-wrap:break-word; vertical-align:top; }
+#wipeFile .hidden-cell { background:#f4ecd8; }
+#wipeFile .wipe-mark { padding:0 1px; font:inherit; color:inherit; border-radius:2px; }
+#wipeFile .wipe-note { padding:8px 10px; color:#52625b; }
 @media (max-width:760px) {
   .wipe { width:100%; height:100%; border:0; border-radius:0; }
   .wipe-main { display:block; overflow:auto; }
   .wipe-side { overflow:visible; border-right:0; border-bottom:1px solid var(--border2); }
   .wipe-scroll { overflow:visible; }
+  #wipeFile { overflow-x:auto; }
   .wipe .btn { min-height:44px; }
   .wipe-head p { display:none; }
 }

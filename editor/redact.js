@@ -261,6 +261,8 @@ export async function analyzePage(page, { visibleOnly = true } = {}) {
 const plain = (text) => text.normalize('NFKC').replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"')
   .replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[^\S\n]/g, ' ');
 
+export const plainText = plain;
+
 export function compileRule(term, { matchCase = false, wholeWords = true } = {}) {
   let text = plain(term).trim().replace(/\s+/g, ' ');
   if (!matchCase) text = text.toLowerCase();

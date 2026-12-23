@@ -99,7 +99,7 @@
         <button class="btn" id="btnShortcuts" type="button" aria-haspopup="dialog">Tools</button>
       </div>
 
-      <input class="sr-only" type="file" id="fileInput" accept="application/pdf,image/*" multiple />
+      <input class="sr-only" type="file" id="fileInput" accept="application/pdf,image/*,text/html,text/csv,.html,.htm,.xhtml,.csv,.tsv,.xlsx,.xlsm,.xltx,.xls" multiple />
     </header>
 
     <nav class="mobile-panes" aria-label="Workspace view">
@@ -405,28 +405,28 @@
           <option value="black" data-i18n="wipe_black"></option>
         </select>
         <p id="wipeWarning" class="wipe-warning" hidden></p>
-        <p class="wipe-note" data-i18n="wipe_result_note"></p>
+        <p id="wipeNote" class="wipe-note"></p>
       </div>
       <div class="wipe-view">
         <div class="wipe-bar">
-          <div class="wipe-modes" role="group">
+          <div class="wipe-modes" id="wipeModes" role="group">
             <button class="btn" id="wipeModeText" type="button" aria-pressed="true" data-i18n="wipe_mode_text"></button>
             <button class="btn" id="wipeModeArea" type="button" aria-pressed="false" data-i18n="wipe_mode_area"></button>
           </div>
           <label class="wipe-check"><input id="wipeAfter" type="checkbox"><span data-i18n="wipe_after"></span></label>
-          <div class="wipe-pages">
+          <div class="wipe-pages" id="wipePages">
             <button class="btn" id="wipePrev" type="button">←</button>
             <span id="wipePage" role="status"></span>
             <button class="btn" id="wipeNext" type="button">→</button>
           </div>
         </div>
         <p id="wipeHint" class="wipe-note"></p>
-        <div class="wipe-scroll"><div id="wipeStage"><canvas id="wipeCanvas"></canvas><div id="wipeMarks"></div></div></div>
+        <div class="wipe-scroll" id="wipeScroll"><div id="wipeStage"><canvas id="wipeCanvas"></canvas><div id="wipeMarks"></div></div><div id="wipeFile" hidden></div></div>
       </div>
     </div>
     <div class="wipe-foot">
       <span id="wipeStatus" role="status"></span>
-      <button class="btn primary" id="wipeExport" type="button" disabled data-i18n="wipe_export"></button>
+      <button class="btn primary" id="wipeExport" type="button" disabled></button>
     </div>
   </dialog>
 
@@ -553,6 +553,7 @@
 
   <script src="vendor/pdf-lib.min.js"></script>
   <script src="vendor/pako.min.js"></script>
+  <script src="vendor/ssf.js"></script>
   <script type="module" src="editor.js"></script>
 </body>
 </html>
