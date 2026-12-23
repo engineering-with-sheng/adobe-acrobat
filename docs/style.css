@@ -38,7 +38,7 @@ h1{font-size:clamp(65px,8.8vw,126px);line-height:.91;letter-spacing:-.075em;marg
 .phone-nav,.phone-tools{display:flex;justify-content:space-between;font-size:9px;background:var(--paper);padding:10px 9px}
 .phone-nav{border-bottom:1px solid var(--line)}
 .phone-tools{border-radius:0 0 20px 20px;padding-bottom:13px}
-.features{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;border-block:1px solid var(--line);padding-block:24px 30px}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:30px;border-block:1px solid var(--line);padding-block:24px 30px}
 .features h2{font-size:27px;margin:3px 0 9px}
 .features p,.install p,.install li{color:var(--quiet);margin:0}
 .install{padding-block:30px 36px}
