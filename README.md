@@ -15,9 +15,17 @@ Paperline works on Android 8.0 and later. It has no account, payment, app activa
 
 ### Wipe or replace words
 
-Choose **Wipe words** in the editor to remove private details before sharing a PDF. Type a word, phrase or number, or select it on the page, then choose **Wipe** or **Replace**. **Cover an area** wipes pictures and scans.
+Choose **Wipe words** in the editor to remove private details before sharing a PDF, web page (HTML), CSV file or Excel workbook. Type a word, phrase or number, or select it on the page, then choose **Wipe** or **Replace**. In a PDF, **Cover an area** wipes pictures and scans.
 
-The export is a new PDF built from redrawn pages at 200 DPI, with a new search layer for the text that remains. The original text, fonts, metadata, form data, comments, attachments and earlier revisions are not copied. Paperline reads the finished file back and does not save it if a wiped word is still there. Form fields, links and bookmarks are not kept.
+A PDF export is a new PDF built from redrawn pages at 200 DPI, with a new search layer for the text that remains. The original PDF's text, fonts, metadata, form data, comments, attachments and earlier revisions are not copied. Form fields, links and bookmarks are not kept.
+
+Other files keep their format:
+
+- **HTML:** visible text, layout and embedded pictures are kept. Scripts, comments, links, metadata, linked pictures and text the page hides are left out.
+- **CSV and TSV:** the same rows and columns, saved as UTF-8.
+- **Excel (.xlsx, .xlsm, .xltx):** values, layout and cell styles are kept, saved as .xlsx. Formulas become their last calculated values. Comments, charts, pictures, macros, links, filters, names and document details are left out. Hidden rows, columns and sheets are shown for review and stay in the export. Save older .xls files as .xlsx first.
+
+Paperline reads every finished file back and does not save it if a wiped word is still there.
 
 Words inside pictures and handwriting are not detected, so check every page. A blank space can still hint at the length of the wiped word.
 

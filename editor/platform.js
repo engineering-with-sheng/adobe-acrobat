@@ -26,17 +26,19 @@ export async function initialPdf() {
   return new File([await response.blob()], name, { type: 'application/pdf' })
 }
 
-export async function downloadPdf(bytes, name) {
+export const downloadPdf = (bytes, name) => downloadFile(bytes, name, 'application/pdf')
+
+export async function downloadFile(bytes, name, type) {
   if (isAndroid) {
     const bridge = window.PaperlineAndroid
-    if (!bridge?.beginSave(name)) throw new Error('The app could not prepare a PDF export.')
+    if (!bridge?.beginSave(name)) throw new Error('The app could not prepare the export.')
     try {
       const chunkSize = 64 * 1024
       for (let offset = 0; offset < bytes.length; offset += chunkSize) {
         const chunk = bytes.subarray(offset, offset + chunkSize)
         let binary = ''
         for (let i = 0; i < chunk.length; i += 4096) binary += String.fromCharCode(...chunk.subarray(i, i + 4096))
-        if (!bridge.writeChunk(btoa(binary))) throw new Error('The app could not write the PDF.')
+        if (!bridge.writeChunk(btoa(binary))) throw new Error('The app could not write the file.')
         if (offset % (chunkSize * 16) === 0) await new Promise(resolve => setTimeout(resolve, 0))
       }
       if (!bridge.finishSave()) throw new Error('The app could not open the save picker.')
@@ -47,7 +49,7 @@ export async function downloadPdf(bytes, name) {
     return
   }
 
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+  const url = URL.createObjectURL(new Blob([bytes], { type }))
   const link = Object.assign(document.createElement('a'), { href: url, download: name })
   document.body.append(link)
   link.click()

@@ -1,6 +1,7 @@
 import { grayscalePdf } from './grayscale.js';
 import { createWipeTool, wipeStrings } from './wipe.js';
-import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, openPdf } from './platform.js';
+import { isTextFile } from './textfiles.js';
+import { downloadFile, downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, openPdf } from './platform.js';
   (() => {
     "use strict";
 
@@ -169,7 +170,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
         toast_lib_missing_title: "Libraries didn't load",
         toast_lib_missing_detail: "Open this file once while online to cache PDF libraries, then it works offline.",
         toast_no_pdfs_title: "No supported files found",
-        toast_no_pdfs_detail: "Please drop PDF or image files.",
+        toast_no_pdfs_detail: "Please drop PDF, image, HTML, CSV or Excel files.",
         toast_import_failed_title: "Couldn't import a file",
         toast_imported_title: ({n}) => `Imported ${n} file${n===1?"":"s"}`,
         toast_imported_detail: ({pages, bytes}) => `${pages} page${pages===1?"":"s"} • ${humanBytes(bytes)}`,
@@ -343,7 +344,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
         toast_lib_missing_title: "组件未加载",
         toast_lib_missing_detail: "请先联网打开一次以缓存PDF组件，之后即可离线使用。",
         toast_no_pdfs_title: "未发现可支持文件",
-        toast_no_pdfs_detail: "请拖入 PDF 或图片文件。",
+        toast_no_pdfs_detail: "请拖入 PDF、图片、HTML、CSV 或 Excel 文件。",
         toast_import_failed_title: "导入文件失败",
         toast_imported_title: ({n}) => `已导入 ${n} 个文件`,
         toast_imported_detail: ({pages, bytes}) => `${pages} 页 • ${humanBytes(bytes)}`,
@@ -593,7 +594,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
   "toast_ready_detail": "Importez des PDF ou des images.",
   "toast_lib_missing_title": "Chargement des composants impossible",
   "toast_no_pdfs_title": "Aucun fichier pris en charge",
-  "toast_no_pdfs_detail": "Importez un PDF ou une image.",
+  "toast_no_pdfs_detail": "Importez un PDF, une image ou un fichier HTML, CSV ou Excel.",
   "toast_import_failed_title": "Impossible d’importer le fichier",
   "toast_reordered": "Pages réordonnées",
   "toast_cleared": "Espace effacé",
@@ -1248,7 +1249,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
       btnDelete.disabled = selected.size === 0;
       btnEdit.disabled = selected.size !== 1;
       btnExport.disabled = pages.length === 0;
-      btnWipe.disabled = pages.length === 0;
+      btnWipe.disabled = false;
       btnClear.disabled = pages.length === 0;
       btnSelectAll.disabled = pages.length === 0;
       btnInvert.disabled = pages.length === 0;
@@ -1877,7 +1878,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
     }
 
     function isSupportedImportFile(file){
-      return isPdfFile(file) || isImageFile(file);
+      return isPdfFile(file) || isImageFile(file) || isTextFile(file);
     }
 
     function baseName(name, fallback="file"){
@@ -2013,8 +2014,20 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
       return await pdfDoc.save({useObjectStreams:true});
     }
 
+    let wipeAfterImport = false;
     async function importFiles(fileList, insertIndex){
       const files = Array.from(fileList || []).filter(isSupportedImportFile);
+      const openWipe = wipeAfterImport;
+      wipeAfterImport = false;
+      // Web pages and spreadsheets have no PDF pages. They open straight in the wipe window.
+      const textFiles = files.filter(file => isTextFile(file) && !isPdfFile(file) && !isImageFile(file));
+      if(textFiles.length){
+        const rest = files.filter(file => !textFiles.includes(file));
+        if(rest.length) await importFiles(rest, insertIndex);
+        if(textFiles.length > 1) showToast(t("wipe_title"), t("wipe_one_file"));
+        await wipeTool.openFile(textFiles[0]);
+        return;
+      }
       if(files.length === 0){
         showToast(t("toast_no_pdfs_title"), t("toast_no_pdfs_detail"), "danger");
         return;
@@ -2073,6 +2086,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
           t("toast_imported_detail", {pages: totalPages, bytes: totalBytes}),
           "ok"
         );
+        if(openWipe) await wipeTool.open();
       }
     }
 
@@ -2844,7 +2858,7 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
       }
     }
 
-    const wipeTool = createWipeTool({ t, showToast, isAndroid, openPdf, downloadPdf, buildBytes: () => buildEditedPdfBytes() });
+    const wipeTool = createWipeTool({ t, showToast, isAndroid, openPdf, downloadFile, buildBytes: () => buildEditedPdfBytes() });
 
     let grayscaleBusy = false;
 
@@ -5209,7 +5223,12 @@ import { downloadPdf, grayscaleRequested, initialLocale, initialPdf, isAndroid, 
     btnRedo.addEventListener("click", redo);
     btnDelete.addEventListener("click", deleteSelected);
     btnEdit.addEventListener("click", openEditorForSelection);
-    btnWipe.addEventListener("click", () => wipeTool.open());
+    btnWipe.addEventListener("click", () => {
+      if(pages.length) { wipeTool.open(); return; }
+      wipeAfterImport = true;
+      fileInput.click();
+    });
+    fileInput.addEventListener("cancel", () => { wipeAfterImport = false; });
     btnExport.addEventListener("click", ()=> isImagePdfMode() ? exportImagePdf() : exportPdf());
     btnClear.addEventListener("click", ()=> isImagePdfMode() ? clearImagePdfItems() : clearWorkspace());
     btnSelectAll.addEventListener("click", selectAll);
