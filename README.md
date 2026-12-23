@@ -13,7 +13,15 @@ Paperline works on Android 8.0 and later. It has no account, payment, app activa
 - Combine PDFs, convert images to PDF, rotate a page in a copy, or extract the current page.
 - Export a grayscale copy from the viewer or editor’s Tools menu. Exporting a complete PDF keeps existing searchable text and editable AcroForm fields. Common text, vector, image, and form appearance colors are converted in place. Specialized color spaces, gradients, and some image encodings may retain color. For documents with forms, export the complete source PDF without duplicate pages.
 
-Open **Advanced editor** on Android to access the shared desktop editor. It supports thumbnail-based page organization, insert, delete, copy, cut and paste, page previews, ink, text and image overlays, highlighting, cover-up boxes, drawn signatures, experimental replacement of some existing PDF text, and configurable image-to-PDF conversion. A cover-up box visually obscures content. Use a dedicated redaction tool for permanent removal of sensitive content.
+### Wipe or replace words
+
+Choose **Wipe words** in the editor to remove private details before sharing a PDF. Type a word, phrase or number, or select it on the page, then choose **Wipe** or **Replace**. **Cover an area** wipes pictures and scans.
+
+The export is a new PDF built from redrawn pages at 200 DPI, with a new search layer for the text that remains. The original text, fonts, metadata, form data, comments, attachments and earlier revisions are not copied. Paperline reads the finished file back and does not save it if a wiped word is still there. Form fields, links and bookmarks are not kept.
+
+Words inside pictures and handwriting are not detected, so check every page. A blank space can still hint at the length of the wiped word.
+
+Open **Advanced editor** on Android to access the shared desktop editor. It supports thumbnail-based page organization, insert, delete, copy, cut and paste, page previews, ink, text and image overlays, highlighting, cover-up boxes, drawn signatures, experimental replacement of some existing PDF text, and configurable image-to-PDF conversion. A cover-up box only hides content. Use **Wipe words** to remove it permanently.
 
 ## Build
 
